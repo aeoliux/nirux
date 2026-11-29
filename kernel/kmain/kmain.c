@@ -109,29 +109,29 @@ void kmain() {
 
     printf("// Kernel initialised, %u.%u ms elapsed\n", (uint32_t) timer_elapsed, (uint32_t) timer_elapsed_f);
 
-//     int result = 0;
-//     if ((result = fs_mount(0, "/dev", &fs_devfs)) < 0)
-//         panic("couldn't mount /dev: %d", ret, result);
-//     printf("// Mounted devfs on /dev\n");
-//
-//     const char *argv[] = {"init", NULL};
-//     if (ssb_payload_size && ssb_payload) {
-//         printf("// Executing ssb payload as init script\n");
-//         if ((result = exec_ssb(SSB_SRC_MEM, (uword_t) ssb_payload, argv, NULL, NULL)) < 0)
-//             panic("payload execution failed, exec_ssb = %d", ret, result);
-//     } else if (floppy_ready) {
-//         printf("// Attempting to mount /dev/fdblk0 (FAT) as /\n");
-//         if ((result = fs_mount_root(0x900, &fs_fat)))
-//             panic("couldn't mount /dev/fdblk0, fs_mount = %d", ret, result);
-//
-//         int fd;
-//         printf("// /init\n");
-//         if ((fd = open("/init", O_EXEC)) < 0)
-//             panic("couldn't execute /init, open = %d", ret, fd);
-//
-//         if ((result = exec_ssb(SSB_SRC_FILE, (uword_t) fd, argv, NULL, NULL)) < 0)
-//             panic("/init execution failed, exec_ssb = %d", ret, result);
-//     } else panic("no /", ret);
+    int result = 0;
+    if ((result = fs_mount(0, "/dev", &fs_devfs)) < 0)
+        panic("couldn't mount /dev: %d", ret, result);
+    printf("// Mounted devfs on /dev\n");
+
+    const char *argv[] = {"init", NULL};
+    if (ssb_payload_size && ssb_payload) {
+        printf("// Executing ssb payload as init script\n");
+        if ((result = exec_ssb(SSB_SRC_MEM, (uword_t) ssb_payload, argv, NULL, NULL)) < 0)
+            panic("payload execution failed, exec_ssb = %d", ret, result);
+    } else if (floppy_ready) {
+        printf("// Attempting to mount /dev/fdblk0 (FAT) as /\n");
+        if ((result = fs_mount_root(0x900, &fs_fat)))
+            panic("couldn't mount /dev/fdblk0, fs_mount = %d", ret, result);
+
+        int fd;
+        printf("// /init\n");
+        if ((fd = open("/init", O_EXEC)) < 0)
+            panic("couldn't execute /init, open = %d", ret, fd);
+
+        if ((result = exec_ssb(SSB_SRC_FILE, (uword_t) fd, argv, NULL, NULL)) < 0)
+            panic("/init execution failed, exec_ssb = %d", ret, result);
+    } else panic("no /", ret);
 
     while (1) suspend();
 }

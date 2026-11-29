@@ -8,13 +8,15 @@
 #include <irq.h>
 #include <kmem.h>
 #include <string.h>
+#include <unistd.h>
 
 uint8_t ps2pc_dualport = 0;
 uint8_t ps2pc_port0 = 0;
 uint8_t ps2pc_port1 = 0;
 
 size_t ps2pc_kbfifo_i = 0, ps2pc_auxfifo_i = 0;
-uint8_t *ps2pc_kbfifo = NULL, *ps2pc_auxfifo = NULL;
+uint8_t ps2pc_kbfifo[128], ps2pc_auxfifo[128];
+struct nirux_input_device *ps2pc_devs[2] = {0, 0};
 
 static inline int is_input_full() {
     return inb(0x64) & 0x2;
@@ -55,17 +57,21 @@ static inline void clear_fifo() {
 uword_t ps2pc_irq(struct handler_args *args) {
     uint8_t status;
     while ((status = inb(0x64)) & 0x1) {
-        uint8_t *fifo = status & 0x20 ? ps2pc_auxfifo : ps2pc_kbfifo;
-        size_t *index = status & 0x20 ? &ps2pc_auxfifo_i : &ps2pc_kbfifo_i;
-
+        uint8_t port = (status & 0x20) == 0x20;
+        size_t *index = port ? &ps2pc_auxfifo_i : &ps2pc_kbfifo_i;
         uint8_t byte = inb(0x60);
-        //printf("IRQ: %x\n", (uint32_t) byte);
-        fifo[(*index)++] = byte;
+        if (ps2pc_devs[port] && ps2pc_devs[port]->action)
+            ps2pc_devs[port]->action(byte);
+        else {
+            //printf("IRQ: %x\n", (uint32_t) byte);
+            uint8_t *fifo = port ? ps2pc_auxfifo : ps2pc_kbfifo;
+            fifo[(*index)++] = byte;
 
-        if (*index >= meminfo.pagesize) {
-            memcpy(fifo, fifo + 1, meminfo.pagesize - 1);
-            (*index)--;
-            fifo[*index] = 0;
+            if (*index >= 128) {
+                memcpy(fifo, fifo + 1, 127);
+                (*index)--;
+                fifo[*index] = 0;
+            }
         }
     }
 
@@ -73,8 +79,8 @@ uword_t ps2pc_irq(struct handler_args *args) {
 }
 
 static inline void ps2pc_clear_fifo() {
-    memset(ps2pc_kbfifo, 0, meminfo.pagesize);
-    memset(ps2pc_auxfifo, 0, meminfo.pagesize);
+    memset(ps2pc_kbfifo, 0, 128);
+    memset(ps2pc_auxfifo, 0, 128);
 
     ps2pc_auxfifo_i = 0;
     ps2pc_kbfifo_i = 0;
@@ -127,9 +133,9 @@ int ps2pc_command_on_port(uint8_t port, uint8_t cmd, uint8_t *param) {
     size_t *index = port ? &ps2pc_auxfifo_i : &ps2pc_kbfifo_i;
 
     int att = 5, id = 0;
-    clear_fifo();
     while (att > 0) {
-        size_t fifo_i = port ? ps2pc_auxfifo_i : ps2pc_kbfifo_i;
+        size_t fifo_i = *index;
+        clear_fifo();
         id = _ps2pc_command_on_port(port, cmd, param, fifo_i, fifo, index);
         if (id < 0) return id;
 
@@ -158,19 +164,14 @@ int ps2pc_identify(uint8_t port, uint8_t *fifo) {
         uint8_t data = fifo[id];
 
         if (data == 0xaa || !data) {
-            if (port == 0) ps2pc_command_on_port(port, 0xf5, NULL);
-            iowait();
-            iowait();
-            id = ps2pc_command_on_port(port, 0xf2, NULL);
-            uint16_t *type = (uint16_t *) (port == 1 ? &ps2pc_auxfifo[id] : &ps2pc_kbfifo[id]);
-            iowait();
-            iowait();
-            if (port == 0) ps2pc_command_on_port(port, 0xf4, NULL);
-            if (id < 0) return id;
-            iowait();
-            iowait();
+            if (port && (id = ps2pc_command_on_port(port, 0xf5, NULL)) < 0) return id;
+            msleep(5);
+            if ((id = ps2pc_command_on_port(port, 0xf2, NULL)) < 0) return id;
+            msleep(5);
+            uint16_t type = *((uint16_t *) (port == 1 ? &ps2pc_auxfifo[id] : &ps2pc_kbfifo[id]));
+            if (port) ps2pc_command_on_port(port, 0xf4, NULL);
 
-            switch (*type & 0xff) {
+            switch (type & 0xff) {
                 case 0xab:
                 case 0xac: return INPUT_KYBRD;
 
@@ -178,7 +179,9 @@ int ps2pc_identify(uint8_t port, uint8_t *fifo) {
                 case 0x3:
                 case 0x4: return INPUT_MOUSE;
 
-                default: return INPUT_INAUX;
+                default:
+                    printf("// PS/2 port %u - auxiliary device: %x\n", (uint32_t) port, (uint32_t) type);
+                    return INPUT_INAUX;
             }
         }
     }
@@ -186,15 +189,21 @@ int ps2pc_identify(uint8_t port, uint8_t *fifo) {
     return -EIO;
 }
 
-static inline int register_node(uint8_t port, uint8_t type, uint8_t *fifo) {
+static inline int register_node(uint8_t port, uint8_t type, uint8_t *fifo, size_t *fifo_i) {
     struct nirux_input_device dev = {
         .drv = &input_ps2pc,
         .fifo = fifo,
-        .fifosiz = meminfo.pagesize,
+        .fifo_i = fifo_i,
+        .fifosiz = 128,
+        .action = NULL,
         .type = (type & 0xf) | ((uint16_t) port << 4)
     };
 
-    return input_interface.modctl(MODCTLREGIST, &dev);
+    int addr = input_interface.modctl(MODCTLREGIST, &dev);
+    if (addr < 0) return addr;
+
+    ps2pc_devs[port] = (type == INPUT_KYBRD) ? &input_kybrd_fifo[addr] : ((type == INPUT_MOUSE) ? &input_mouse_fifo[addr] : &input_inaux_fifo[addr]);
+    return 0;
 }
 
 int ps2pc_initialise() {
@@ -237,10 +246,7 @@ int ps2pc_initialise() {
         ps2pc_port0 = 1;
         ccb8 |= 0x1;
         ccb8 &= ~(1 << 4);
-        ccb8 &= ~(1 << 6);
-
-        ps2pc_kbfifo = kalloc(1);
-        if (!ps2pc_kbfifo) return -ENOMEM;
+        ccb8 |= (1 << 6);
 
         register_irq(0x21, ps2pc_irq, 0);
         set_irq_state(0x21, 1);
@@ -256,12 +262,6 @@ int ps2pc_initialise() {
             ccb8 |= 0x2;
             ccb8 &= ~(1 << 5);
 
-            ps2pc_auxfifo = kalloc(1);
-            if (!ps2pc_auxfifo) {
-                kfree(ps2pc_kbfifo);
-                return -ENOMEM;
-            }
-
             register_irq(0x2c, ps2pc_irq, 0);
             set_irq_state(0x2c, 1);
         } else if (p1 < 0) return p1;
@@ -273,7 +273,7 @@ int ps2pc_initialise() {
 
     if (ps2pc_port0) {
         int type = ps2pc_identify(0, ps2pc_kbfifo);
-        if (type >= 0 && register_node(0, type, ps2pc_kbfifo)) type = -1;
+        if (type >= 0 && register_node(0, type, ps2pc_kbfifo, &ps2pc_kbfifo_i)) type = -1;
 
         if (type < 0) {
             ps2pc_port0 = 0;
@@ -287,7 +287,7 @@ int ps2pc_initialise() {
 
     if (ps2pc_port1) {
         int type = ps2pc_identify(1, ps2pc_auxfifo);
-        if (type >= 0 && register_node(1, type, ps2pc_auxfifo)) type = -1;
+        if (type >= 0 && register_node(1, type, ps2pc_auxfifo, &ps2pc_auxfifo_i)) type = -1;
 
         if (type < 0) {
             ps2pc_port1 = 0;
@@ -305,12 +305,21 @@ int ps2pc_initialise() {
     return 0;
 }
 
-ssize_t ps2pc_await(uint16_t addr, void *restrict buf, size_t n) {
+ssize_t ps2pc_ask(void *dev, const void *buf, size_t n) {
+    struct nirux_input_device *d = (struct nirux_input_device *) dev;
 
+    if (!d->type || d->drv != &input_ps2pc || (d->type >> 4) > ps2pc_dualport)
+        return -ENXIO;
+
+    if (!n || n > 2)
+        return -EINVAL;
+
+    int result = ps2pc_command_on_port(d->type >> 4, ((uint8_t *) buf)[0], n > 1 ? (uint8_t *) &buf[1] : NULL);
+    return result < 0 ? result : (ssize_t) n;
 }
 
 struct nirux_input_driver input_ps2pc = {
     .name = "ps2pc",
     .initialise = ps2pc_initialise,
-    .await = ps2pc_await,
+    .ask = ps2pc_ask,
 };

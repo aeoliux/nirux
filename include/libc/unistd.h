@@ -20,4 +20,6 @@ int close(int fd);
 int close_at_task(struct task *t, int fd);
 int dup(int fd);
 
+void msleep(size_t ms);
+
 int execve(const char *path, char *const argv[], char *const envp[], struct handler_args *args);

@@ -38,6 +38,12 @@ static inline struct task *find_next_alive() {
     return ptr;
 }
 
+void msleep(size_t ms) {
+    size_t timeout = timer_elapsed + ms;
+    while (timeout < timer_elapsed)
+        suspend();
+}
+
 void task_msleep(struct task *t, uword_t ms) {
     t->state = TASK_SLEEP;
     t->substate = timer_elapsed + ms;

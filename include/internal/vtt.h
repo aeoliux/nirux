@@ -2,9 +2,17 @@
 
 #include <termdrv.h>
 
+enum VTT_FLAGS {
+    VTT_UNBUFFERED = 0x1,
+    VTT_UNECHOED = 0x2
+};
+
 struct nirux_vtt {
     uint8_t direct_render;
     uint16_t cur_x, cur_y;
+    uint16_t flags;
+    size_t input_index;
+    uint8_t input[1024];
     uint16_t buffer[];
 } __attribute__((__packed__));
 

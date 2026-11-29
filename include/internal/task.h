@@ -107,6 +107,8 @@ int task_switch(struct handler_args *args, uword_t entry, size_t envsize);
 int task_sig_send(struct task *t, int sig);
 int task_sig_send_self(int sig);
 
+void thread_exit(int code) __attribute__((__noreturn__));
+
 void pidtable_init();
 pid_t pidtable_register(struct task *t);
 struct task *pidtable_task(pid_t pid);
