@@ -1,6 +1,7 @@
 #include <driver.h>
 #include <device.h>
 #include <string.h>
+#include <errno.h>
 
 struct nirux_device_node device_nodes[256];
 
@@ -10,7 +11,7 @@ struct nirux_device_node *get_device_node(uint8_t major) {
 
 int claim_device_node(uint8_t major, struct nirux_interface_driver *iface) {
     if (device_nodes[major].iface)
-        return -1;
+        return -EAGAIN;
 
     device_nodes[major].iface = iface;
     memset(device_nodes[major].restrictions, 0, sizeof(device_nodes[major].restrictions));
@@ -28,7 +29,7 @@ int unclaim_device_node(uint8_t major) {
 
 static inline int flip_minor_node_state(uint8_t major, uint8_t minor, uint8_t state) {
     if (!device_nodes[major].iface)
-        return -1;
+        return -ENXIO;
 
     uint8_t caddr = minor / 8;
     uint8_t shift = minor % 8;
@@ -52,7 +53,7 @@ int depopulate_device_node(uint8_t major, uint8_t minor) {
 
 int is_device_node_set(uint8_t major, uint8_t minor) {
     if (!device_nodes[major].iface)
-        return -1;
+        return -ENXIO;
 
     uint8_t caddr = minor / 8;
     uint8_t shift = minor % 8;
@@ -63,7 +64,7 @@ int is_device_node_set(uint8_t major, uint8_t minor) {
 
 int restrict_device_node(uint8_t major, uint8_t minor, uint16_t uid, uint16_t gid, uint16_t mode) {
     if (!device_nodes[major].iface)
-        return -1;
+        return -ENXIO;
 
     size_t offset = minor * 3;
 
@@ -76,7 +77,7 @@ int restrict_device_node(uint8_t major, uint8_t minor, uint16_t uid, uint16_t gi
 
 int32_t get_device_node_perm(uint8_t major, uint8_t minor) {
     if (!device_nodes[major].iface)
-        return -1;
+        return -ENXIO;
 
     uint16_t mode = device_nodes[major].restrictions[minor * 3 + 2];
     return mode ? mode : 0644;
@@ -84,7 +85,7 @@ int32_t get_device_node_perm(uint8_t major, uint8_t minor) {
 
 int64_t get_device_node_owner(uint8_t major, uint8_t minor) {
     if (!device_nodes[major].iface)
-        return -1;
+        return -ENXIO;
 
     uint32_t uid = device_nodes[major].restrictions[minor * 3 + 0];
     uint32_t gid = device_nodes[major].restrictions[minor * 3 + 1];

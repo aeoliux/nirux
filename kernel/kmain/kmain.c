@@ -21,6 +21,7 @@
 #include <ssb.h>
 #include <ata.h>
 #include <input.h>
+#include <pci.h>
 
 // static inline void msleep(size_t ms) {
 //     size_t target = timer_elapsed + ms;
@@ -90,9 +91,12 @@ void kmain() {
     if(vtt_initialise(4)) return;
     puts("// Initialised virtual terminal driver\n");
 
+    pci_bus.init(NULL);
+    while (1) { suspend(); }
+
     int floppy_ready = !block_floppy_driver.probe();
 
-    // block_isaata.probe();
+    block_isaata.probe();
     input_ps2pc.initialise();
 
     printf("// Nirux %s %s\n", UNAME_M, UNAME_R);
