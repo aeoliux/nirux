@@ -13,6 +13,8 @@ struct memory_info {
     uword_t pagesize;
     uint8_t *memstart;
     uword_t tracker;
+
+    uword_t hole;
 } __attribute__((packed));
 
 extern struct memory_info meminfo;

@@ -91,10 +91,10 @@ void kmain() {
     if(vtt_initialise(4)) return;
     puts("// Initialised virtual terminal driver\n");
 
+    int floppy_ready = !block_floppy_driver.probe();
+
     pci_bus.init(NULL);
     while (1) { suspend(); }
-
-    int floppy_ready = !block_floppy_driver.probe();
 
     block_isaata.probe();
     input_ps2pc.initialise();

@@ -7,7 +7,7 @@ struct memory_info meminfo;
 void initialise_map(const void *kernel_end, uword_t pagesize) {
     uword_t total = meminfo.total / pagesize;
     uword_t bitmapsize = total / 8;
-    
+
     uint8_t *bitmap = (uint8_t *) kernel_end;
     uint8_t *memstart = bitmap + bitmapsize + (pagesize - (((uword_t) bitmap + bitmapsize) % pagesize));
 
@@ -19,6 +19,8 @@ void initialise_map(const void *kernel_end, uword_t pagesize) {
     meminfo.pagesize = pagesize;
     meminfo.memstart = memstart;
     meminfo.tracker = 0;
+
+    meminfo.hole = ((meminfo.total + meminfo.pagesize) / meminfo.pagesize) * meminfo.pagesize;
 }
 
 void mark_as_used(uword_t addr) {
@@ -61,7 +63,7 @@ uword_t count_used_memory() {
 void lock_region(uword_t start, uword_t count) {
     // Calculate first cell which should be fully locked (first mid cell)
     uword_t mid_start = start % meminfo.pagesize ? start - (start % meminfo.pagesize) + meminfo.pagesize : start;
-    
+
     // Calculate how many cells are there after first mid cell
     uword_t count_after_mid = count - (mid_start - start);
 

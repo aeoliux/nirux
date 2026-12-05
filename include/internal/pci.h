@@ -35,13 +35,20 @@ struct pci_device_header {
     uint8_t  cachelinesize, latency_timer, hdr, bist;
 } __attribute__((__packed__));
 
+struct pci_bar {
+    uint8_t is_io:1, is_64:1, pref:1;
+    uint64_t base;
+    uint64_t size;
+} __attribute__((__packed__));
+
 struct pci_device {
     // driver fields
     uint8_t bus, slot, func;
+    struct pci_bar bar[6];
 
     struct pci_device_header hdr;
 
-    uint32_t bar[6];
+    uint32_t raw_bar[6];
     uint32_t cardbus_cis;
     uint16_t subsys_ven, subsys_dev;
     uint32_t exprom_bar;
@@ -53,6 +60,7 @@ struct pci_device {
 struct pci_cardbus_bridge {
     // driver fields
     uint8_t bus, slot, func;
+    struct pci_bar bar[6];
 
     struct pci_device_header hdr;
 
@@ -60,7 +68,7 @@ struct pci_cardbus_bridge {
     uint8_t capabilities_off, reserved1;
     uint16_t sec_status;
     uint8_t pci_bus, cardbus_bus, sub_bus, cardbus_latency_timer;
-    
+
     struct {
         uint32_t base, limit;
     } __attribute__((__packed__)) memory[2];
@@ -85,3 +93,10 @@ struct pci_driver {
 } __attribute__((__packed__));
 
 extern struct nirux_interface_driver pci_bus;
+
+void pci_refresh_field(void *pcidev, uint8_t field);
+void pci_set_field(void *pcidev, uint8_t field);
+
+#ifdef YENTA
+void yenta_configure(struct pci_cardbus_bridge *crd);
+#endif

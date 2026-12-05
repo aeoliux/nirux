@@ -125,5 +125,9 @@ uword_t arch_regs_get_sp(struct regs *r);
 void arch_regs_set_sp(struct regs *r, uword_t sp);
 void arch_free_pages(uword_t pd);
 
+void arch_page_invlpg();
+int arch_page_unlock(uword_t addr, size_t length, uint8_t flags);
+void arch_page_print(uword_t v);
+
 void idisable();
 void ienable();
