@@ -40,7 +40,7 @@ static inline struct task *find_next_alive() {
 
 void msleep(size_t ms) {
     size_t timeout = timer_elapsed + ms;
-    while (timeout < timer_elapsed)
+    while (timeout >= timer_elapsed)
         suspend();
 }
 

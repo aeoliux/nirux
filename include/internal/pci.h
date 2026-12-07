@@ -7,7 +7,9 @@ enum pci_dev_type {
     PCI_SCSI = 0x100, // SCSI
     PCI_IDEC = 0x101, // IDE controller
     PCI_FDDC = 0x102, // PCI floppy disk controller
+    PCI_RAID = 0x104, // RAID controller
     PCI_AHCI = 0x106, // AHCI controller
+    PCI_SASC = 0x107, // SAS controller
     PCI_NVME = 0x108, // NVMe controller
 
     PCI_ETHR = 0x200, // Ethernet card
@@ -20,12 +22,13 @@ enum pci_dev_type {
 
     PCI_HOST = 0x600, // Northbridge
     PCI_ISBR = 0x601, // Southbridge
-    PCI_PCIS = 0x604, // PCI-to-ISA bridge
+    PCI_PCIB = 0x604, // PCI-to-PCI bridge
     PCI_PCCD = 0x605, // PCMCIA PCCard bridge
     PCI_CBUS = 0x607, // CardBus bridge
     PCI_BAUX = 0x680, // Auxiliary bridge
 
     PCI_USBC = 0xc03, // USB controller (UHCI, OHCI, EHCI, xHCI)
+    PCI_SMBS = 0xc05, // SMBus
 };
 
 struct pci_device_header {
@@ -44,6 +47,7 @@ struct pci_bar {
 struct pci_device {
     // driver fields
     uint8_t bus, slot, func;
+    void *driver;
     struct pci_bar bar[6];
 
     struct pci_device_header hdr;
@@ -60,6 +64,7 @@ struct pci_device {
 struct pci_cardbus_bridge {
     // driver fields
     uint8_t bus, slot, func;
+    void *driver;
     struct pci_bar bar[6];
 
     struct pci_device_header hdr;
@@ -86,17 +91,30 @@ struct pci_cardbus_bridge {
 struct pci_driver {
     uint8_t vendored; // set if the driver should be assigned based on vendor:device or device class
 
-    int (*probe)(uint32_t addr, struct pci_device *pcidev);
+    int (*probe)(struct pci_device *pcidev);
+    int (*unprobe)(struct pci_device *pcidev);
+
+    void (*irq)(struct pci_device *pcidev);
 
     size_t ids_count;
     uint32_t ids[];
 } __attribute__((__packed__));
 
 extern struct nirux_interface_driver pci_bus;
+extern uint8_t pci_data[32][177 + sizeof(void *)];
+extern size_t pci_devices;
+extern struct pci_driver *pci_drivers[];
+extern const size_t pci_drivers_count;
 
 void pci_refresh_field(void *pcidev, uint8_t field);
 void pci_set_field(void *pcidev, uint8_t field);
+int pci_probe_slot(const char *source, uint8_t bus, uint8_t slot);
+
+uint32_t pci_bar_read32(struct pci_bar *bar, size_t reg);
+void pci_bar_write32(struct pci_bar *bar, size_t reg, uint32_t val);
 
 #ifdef YENTA
+extern size_t yentas;
+
 void yenta_configure(struct pci_cardbus_bridge *crd);
 #endif

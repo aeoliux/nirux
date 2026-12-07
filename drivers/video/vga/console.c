@@ -47,6 +47,7 @@ int vga_scroll(uint8_t output, size_t by) {
 }
 
 void vga_console_init() {
+    vga_framebuffer_driver.outputs[0].cursor_y = 0;
     for (uint8_t y = 0; y < VGA_HEIGHT; y++) {
         uint8_t success = 1;
 
@@ -54,9 +55,10 @@ void vga_console_init() {
             if ((((uint16_t *) vga_framebuffer_driver.outputs[0].buffer)[VGA_INDEX(x, y, VGA_WIDTH)] & 0xff) != ' ')
                 success = 0;
         
-        if (success) {
+        if (!success) vga_framebuffer_driver.outputs[0].cursor_y = 0;
+        
+        if (success && !vga_framebuffer_driver.outputs[0].cursor_y) {
             vga_framebuffer_driver.outputs[0].cursor_y = y;
-            break;
         }
     }
 

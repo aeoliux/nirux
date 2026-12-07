@@ -14,7 +14,7 @@
 #include <task.h>
 
 volatile uint32_t *yenta_reg[4];
-struct pci_cardbus_bridge yenta_bridges[4];
+struct pci_cardbus_bridge *yenta_bridges[4];
 uint8_t yenta_card_types[4];
 size_t yentas = 0;
 
@@ -51,13 +51,75 @@ int yenta_probe_card(uint8_t slot) {
         return -EIO;
     }
 
-    pci_refresh_field(&yenta_bridges[slot], 0x3e);
-    yenta_bridges[slot].bridge_ctrl |= 0x40;
-    pci_set_field(&yenta_bridges[slot], 0x3e);
+    uint32_t prev;
+    pci_refresh_field(yenta_bridges[slot], 0x3c);
+    prev = yenta_bridges[slot]->bridge_ctrl;
+    yenta_bridges[slot]->bridge_ctrl |= 0x40;
+    pci_set_field(yenta_bridges[slot], 0x3c);
+    pci_refresh_field(yenta_bridges[slot], 0x3c);
     msleep(20);
-    yenta_bridges[slot].bridge_ctrl &= ~0x40;
-    pci_set_field(&yenta_bridges[slot], 0x3e);
-    msleep(20);
+    yenta_bridges[slot]->bridge_ctrl = prev & ~0x40;
+    pci_set_field(yenta_bridges[slot], 0x3c);
+    pci_refresh_field(yenta_bridges[slot], 0x3c);
+    msleep(100);
+
+    size_t index = pci_devices;
+    pci_probe_slot("CardBus", yenta_bridges[slot]->cardbus_bus, 0);
+    if (index < pci_devices) {
+        struct pci_device *pcidev = (struct pci_device *) ((uint8_t *) &pci_data[index]);
+
+        pcidev->hdr.command &= ~0x7;
+        pci_set_field(pcidev, 0x4);
+        pci_refresh_field(pcidev, 0x3c);
+        if (!pcidev->irq && pcidev->int_pin) {
+            pcidev->irq = yenta_bridges[slot]->irq;
+            pci_set_field(pcidev, 0x3c);
+            pci_refresh_field(pcidev, 0x3c);
+
+            pci_refresh_field(pcidev, 0x4);
+            pcidev->hdr.command &= ~0x400;
+            pci_set_field(pcidev, 0x4);
+            pci_refresh_field(pcidev, 0x4);
+
+            printf("// |-- Assigned IRQ #%u/%u\n", (uint32_t) pcidev->int_pin, (uint32_t) pcidev->irq);
+        }
+
+        uint32_t npmem = 0, pmem = 0, io = 0;
+        size_t npmemsiz = 0, pmemsiz = 0, iosiz = 0;
+
+        for (size_t i = 0; i < 6; i++) {
+            struct pci_bar *bar = &pcidev->bar[i];
+            pci_refresh_field(pcidev, (i * sizeof(uint32_t)) + 0x10);
+
+            if (bar->is_io) {
+                if (!io && bar->base) io = pcidev->raw_bar[i];
+            } else if (bar->pref) {
+                if (!pmem && bar->base) pmem = pcidev->raw_bar[i];
+                pmemsiz += bar->size;
+            } else {
+                if (!npmem && bar->base) npmem = pcidev->raw_bar[i];
+                npmemsiz += bar->size;
+            }
+        }
+
+        yenta_bridges[slot]->memory[0].base = npmem;
+        yenta_bridges[slot]->memory[0].limit = npmemsiz;
+        yenta_bridges[slot]->memory[1].base = pmem;
+        yenta_bridges[slot]->memory[1].limit = pmemsiz;
+        yenta_bridges[slot]->io[0].base = io;
+        yenta_bridges[slot]->io[0].limit = iosiz;
+        yenta_bridges[slot]->io[1].base = 0;
+        yenta_bridges[slot]->io[1].limit = 0xffff;
+        for (size_t i = 0x1c; i <= 0x38; i += 4)
+            pci_set_field(yenta_bridges[slot], i);
+
+        yenta_bridges[slot]->bridge_ctrl &= ~0x100;
+        yenta_bridges[slot]->bridge_ctrl |= 0x200;
+        pci_set_field(yenta_bridges[slot], 0x3c);
+
+        pcidev->hdr.command |= 0x7;
+        pci_set_field(pcidev, 0x4);
+    }
 
     return yenta_card_types[slot];
 }
@@ -78,18 +140,18 @@ void yenta_configure(struct pci_cardbus_bridge *crd) {
         crd->sub_bus = crd->cardbus_bus;
 
     pci_set_field(crd, 0x18);
+    pci_refresh_field(crd, 0x18);
     crd->hdr.command = cmd | 0x7;
     pci_set_field(crd, 0x4);
 
-    memcpy(&yenta_bridges[yentas], crd, sizeof(struct pci_cardbus_bridge));
+    yenta_bridges[yentas] = crd;
     yenta_reg[yentas] = (volatile uint32_t *) crd->bar[0].base;
 
     printf("// Yenta, slot %u - enabled bridge (pri: %x, crd: %x)\n", yentas, (uint32_t) crd->pci_bus, (uint32_t) crd->cardbus_bus);
 
     pci_refresh_field(crd, 4);
-    printf("// Yenta, slot %u - cmd = %x, status = %x\n", yentas++, (uint32_t) crd->hdr.command, (uint32_t) crd->hdr.status);
 
-    yenta_probe_card(yentas - 1);
+    yenta_probe_card(yentas++);
 }
 
 #endif

@@ -22,6 +22,7 @@
 #include <ata.h>
 #include <input.h>
 #include <pci.h>
+#include <usb.h>
 
 // static inline void msleep(size_t ms) {
 //     size_t target = timer_elapsed + ms;
@@ -83,6 +84,7 @@ void kmain() {
     terminal_interface.init(NULL);
     block_interface.init(NULL);
     input_interface.init(NULL);
+    usb_interface.init(NULL);
 
     // initialise vga console driver
     vga_console_init();
@@ -94,10 +96,9 @@ void kmain() {
     int floppy_ready = !block_floppy_driver.probe();
 
     pci_bus.init(NULL);
-    while (1) { suspend(); }
-
-    block_isaata.probe();
-    input_ps2pc.initialise();
+    
+    // block_isaata.probe();
+    // input_ps2pc.initialise();
 
     printf("// Nirux %s %s\n", UNAME_M, UNAME_R);
     printf("// %d KB total memory\n", (meminfo.total - meminfo.reserved) / 1024);
@@ -105,13 +106,15 @@ void kmain() {
 
     uint16_t seek = 0;
     struct nirux_device_info dev = {{0}, {0}, 0, 0};
-    printf("// Detected devices:\n");
+    printf("// Boot-time populated devices:\n");
     while (dinfo(&seek, &dev) != -1) {
         if (!dev.major || dev.major == 9) continue;
         printf("//      %s: /dev/%s (%u:%u)\n", dev.driver, dev.name, (uint32_t) dev.major, (uint32_t) dev.minor);
     }
 
     printf("// Kernel initialised, %u.%u ms elapsed\n", (uint32_t) timer_elapsed, (uint32_t) timer_elapsed_f);
+
+    while (1) { suspend(); }
 
     int result = 0;
     if ((result = fs_mount(0, "/dev", &fs_devfs)) < 0)
