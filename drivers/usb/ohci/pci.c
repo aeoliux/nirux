@@ -22,6 +22,13 @@ void ohci_pci_irq(struct pci_device *pcidev) {
         ohci_rhsc(ohci);
     }
 
+    if (status & 0x2) {
+        ohci_wdh_irqed++;
+
+        uint32_t h = ohci_hcca->list & ~0xF;
+        ohci_hcca->list = 0;
+    }
+
     pci_bar_write32(pcidev->bar, 0xc, status);
 }
 

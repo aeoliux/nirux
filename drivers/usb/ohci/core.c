@@ -5,6 +5,7 @@
 #include <ioport.h>
 
 size_t ohci_initialised = 0;
+uint32_t ohci_wdh_irqed = 0;
 
 static volatile uint8_t hcca_raw[sizeof(struct ohci_hcca_t) + 255];
 volatile struct ohci_hcca_t *ohci_hcca = NULL;
@@ -48,7 +49,7 @@ void ohci_rhsc(volatile uint32_t *ohci) {
                 
                 struct usb_device dev = {
                     .status = stat & 0x1,
-                    .addr = (USB_OHCI << 24) | p,
+                    .addr = (USB_OHCI << 24) | (p << 16) | p,
                     .speed = (stat & 0x200) ? USB_SPEED_LOW : USB_SPEED_FULL,
                     .reserved = { (uword_t) ohci, 0 },
                     .controller = &usb_ohci
@@ -115,5 +116,6 @@ void ohci_reset(volatile uint32_t *ohci) {
 struct usb_controller_driver usb_ohci = {
     .name = "ohci",
     .type = USB_OHCI,
-    .port_reset = ohci_port_reset
+    .port_reset = ohci_port_reset,
+    .control = ohci_control
 };

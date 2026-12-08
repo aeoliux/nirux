@@ -29,6 +29,10 @@ static inline struct task *find_next_alive() {
             case TASK_FAULT:
             case TASK_KILLED:
                 task_release_mem(ptr);
+
+                if (ptr->is_kthread)
+                    kfreen(ptr, sizeof(struct task) / meminfo.pagesize);
+                
                 break;
         }
     }
@@ -85,6 +89,8 @@ void task_exit(struct task *t, uint16_t state, uint64_t substate) {
             c->parent = 1;
     }
 
+    pidtab[t->pid] = 0;
+
     ienable();
     if (current_task == t) for (;;) suspend();
 }
@@ -99,8 +105,9 @@ void task_release_mem(struct task *t) {
 
     memset(t->sections, 0, sizeof(t->sections));
 
-    if (!t->is_kthread && t->pagedir) {
+    if (!t->is_kthread) {
         arch_free_pages(t->pagedir);
+
         t->pagedir = 0;
     }
 

@@ -123,7 +123,7 @@ struct task *task_create(uword_t flags, uword_t entry, uword_t ustacksiz) {
         t->sid = current_task->sid;
     } else if (!is_kthread) {
         t->pgid = t->pid;
-        t->sid = t->sid;
+        t->sid = t->pid;
     }
 
     return t;

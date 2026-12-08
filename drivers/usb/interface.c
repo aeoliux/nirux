@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <string.h>
 #include <unistd.h>
+#include <ioport.h>
 
 struct usb_device usb_devices[32];
 size_t usb_n_dev = 0;
@@ -62,9 +63,13 @@ int usb_modctl(uword_t op, void *arg) {
                 }
             }
 
+            dev->node = dst;
+            
             memcpy(&usb_devices[dst], dev, sizeof(struct usb_device));
             populate_device_node(20, dst);
+            dev->status = 1;
 
+            while (usb_task_setup) suspend();
             usb_task_setup = &usb_devices[dst];
             usb_task_setup->usbtask = task_create(~0U, (uword_t) usb_task, 0);
             usb_task_setup->usbtask->state = TASK_RUNNING;
@@ -93,10 +98,6 @@ int usb_modctl(uword_t op, void *arg) {
                 return -ENXIO;
 
             usb_devices[p].status = 0;
-
-            kill(usb_devices[p].usbtask->pid, SIGKILL);
-            int dummy;
-            waitpid(usb_devices[p].usbtask->pid, &dummy, 0);
 
             printf("// USB device /dev/usb%u disconnected\n", p);
 
