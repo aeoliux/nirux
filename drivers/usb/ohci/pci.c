@@ -29,6 +29,10 @@ void ohci_pci_irq(struct pci_device *pcidev) {
         ohci_hcca->list = 0;
     }
 
+    if (status & ~0x42) {
+        printf("// OHCI-PCI IRQ %x\n", status);
+    }
+
     pci_bar_write32(pcidev->bar, 0xc, status);
 }
 

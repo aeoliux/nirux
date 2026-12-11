@@ -112,9 +112,9 @@ void kmain() {
         printf("//      %s: /dev/%s (%u:%u)\n", dev.driver, dev.name, (uint32_t) dev.major, (uint32_t) dev.minor);
     }
 
-    printf("// Kernel initialised, %u.%u ms elapsed\n", (uint32_t) timer_elapsed, (uint32_t) timer_elapsed_f);
+    while (1) suspend();
 
-    while (1) { suspend(); }
+    printf("// Kernel initialised, %u.%u ms elapsed\n", (uint32_t) timer_elapsed, (uint32_t) timer_elapsed_f);
 
     int result = 0;
     if ((result = fs_mount(0, "/dev", &fs_devfs)) < 0)

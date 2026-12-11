@@ -41,15 +41,33 @@ struct usb_controller_driver {
 } __attribute__((__packed__));
 
 struct usb_device {
-    uint8_t node, usbaddr;
+    // minor node + status (1 = connected, 0 = disconnected)
+    uint8_t node, status;
+    
+    // transfer control data
+    uint8_t usbaddr;
     size_t mps;
-    uint8_t status;
     uint32_t addr;
     uint8_t speed;
-
-    uword_t reserved[5];
     struct task *usbtask;
+
+    // usb class driver data
+    uint16_t device, vendor;
+    uint16_t class;
+    uint8_t protocol;
+    uint8_t ifacescount, ifaces[8];
+    uint16_t langid;
+
+    // controller driver data + driver pointer
+    uword_t reserved[5];
     struct usb_controller_driver *controller;
+} __attribute__((__packed__));
+
+struct usb_class_driver {
+    uint8_t vendored;
+
+    size_t idscount;
+    uint32_t ids[];
 } __attribute__((__packed__));
 
 extern size_t usb_n_dev;
@@ -104,6 +122,8 @@ struct ohci_td {
 #define USB_CFGHDR9 0x9000002000680
 #define USB_CFGFULL 0x2000680
 #define USB_SETCONF 0x900
+#define USB_STRDESC 0x3000680
+#define USB_GETLANG 0x4000003000680
 
 struct usb_desc_hdr {
     uint8_t length;
@@ -125,4 +145,35 @@ struct usb_desc_device {
     uint8_t iproduct;
     uint8_t iserial;
     uint8_t nconfigs;
+} __attribute__((__packed__));
+
+struct usb_desc_config {
+    struct usb_desc_hdr hdr;
+    uint16_t total_length;
+
+    uint8_t iface_count;
+    uint8_t confval;
+    uint8_t strindex;
+    uint8_t bitmap;
+    uint8_t maxpower;
+} __attribute__((__packed__));
+
+struct usb_desc_iface {
+    struct usb_desc_hdr hdr;
+
+    uint8_t iface;
+    uint8_t alterstr;
+    uint8_t endpoints;
+    uint16_t class;
+    uint8_t protocol;
+    uint8_t strindex;
+} __attribute__((__packed__));
+
+struct usb_desc_endpoint {
+    struct usb_desc_hdr hdr;
+
+    uint8_t eaddr;
+    uint8_t attr;
+    uint16_t maxpacketsize;
+    uint8_t interval;
 } __attribute__((__packed__));

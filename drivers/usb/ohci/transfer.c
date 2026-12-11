@@ -9,7 +9,7 @@
 static volatile struct ohci_ed *ed = NULL;
 static volatile struct ohci_td *td = NULL;
 
-static uint8_t controlled = 0;
+uint8_t ohci_controlled = 0;
 
 static int ohci_control_await(volatile uint32_t *ohci, uint8_t port) {
     uint32_t current = ohci_wdh_irqed;
@@ -30,8 +30,8 @@ int ohci_control(uint32_t addr, uword_t reserved[5], uint8_t usbaddr, uint8_t sp
     uint8_t port = addr & 0xff;
     size_t reg = 0x54 / 4 + port;
 
-    while (controlled) suspend();
-    controlled = 1;
+    while (ohci_controlled) suspend();
+    ohci_controlled = 1;
 
     if (!ed) {
         ed = kalloc(1);
@@ -71,7 +71,7 @@ int ohci_control(uint32_t addr, uword_t reserved[5], uint8_t usbaddr, uint8_t sp
 
     ohci_control_await(ohci, port);
 
-    controlled = 0;
+    ohci_controlled = 0;
     return 0;
 }
 

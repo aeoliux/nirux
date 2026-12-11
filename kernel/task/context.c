@@ -60,6 +60,8 @@ void task_exit(struct task *t, uint16_t state, uint64_t substate) {
     if (state == TASK_FAULT)
         printf("// FAULT: %x\n", (uword_t) substate);
 
+    idisable();
+
     t->state = state;
     t->substate = substate;
 
@@ -88,8 +90,6 @@ void task_exit(struct task *t, uint16_t state, uint64_t substate) {
         if (c && c->parent == t->pid)
             c->parent = 1;
     }
-
-    pidtab[t->pid] = 0;
 
     ienable();
     if (current_task == t) for (;;) suspend();
