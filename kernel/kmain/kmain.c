@@ -29,29 +29,29 @@
 //     while (timer_elapsed < target) suspend();
 // }
 
-// static void list_dir_recursively(const char *path, size_t margin) {
-//     struct fs_direntry entry;
-//     size_t seek = 0;
-//     ssize_t result;
-//     char buf[MAXPATHSIZ + 1];
-//
-//     while ((result = fs_read_dir(path, &seek, &entry)) > 0) {
-//         for (size_t i = 0; i < margin; i++)
-//             putchar('-');
-//         printf("/%s - %u:%u, %o, %u KB\n", entry.filename, (uint32_t) entry.uid, (uint32_t) entry.gid, (uint32_t) entry.mode, (uint32_t) entry.size / 1024);
-//
-//         if (entry.type & FS_DIR) {
-//             memset(buf, 0, sizeof buf);
-//             strcpy(buf, path);
-//
-//             strcat(buf, entry.filename);
-//
-//             list_dir_recursively(buf, strlen(buf));
-//         }
-//     }
-//
-//     if (!margin) printf("Done with result = %d\n", result);
-// }
+static void list_dir_recursively(const char *path, size_t margin) {
+    struct fs_direntry entry;
+    size_t seek = 0;
+    ssize_t result;
+    char buf[MAXPATHSIZ + 1];
+
+    while ((result = fs_read_dir(path, &seek, &entry)) > 0) {
+        for (size_t i = 0; i < margin; i++)
+            putchar('-');
+        printf("/%s - %u:%u, %o, %u KB\n", entry.filename, (uint32_t) entry.uid, (uint32_t) entry.gid, (uint32_t) entry.mode, (uint32_t) entry.size / 1024);
+
+        if (entry.type & FS_DIR) {
+            memset(buf, 0, sizeof buf);
+            strcpy(buf, path);
+
+            strcat(buf, entry.filename);
+
+            list_dir_recursively(buf, strlen(buf));
+        }
+    }
+
+    if (!margin) printf("Done with result = %d\n", result);
+}
 
 // static uint8_t task_finished = 0;
 // static void simple_task() {
@@ -96,7 +96,8 @@ void kmain() {
     int floppy_ready = !block_floppy_driver.probe();
 
     pci_bus.init(NULL);
-    
+    block_ata.probe();
+
     // block_isaata.probe();
     // input_ps2pc.initialise();
 
@@ -112,7 +113,7 @@ void kmain() {
         printf("//      %s: /dev/%s (%u:%u)\n", dev.driver, dev.name, (uint32_t) dev.major, (uint32_t) dev.minor);
     }
 
-    while (1) suspend();
+    // while (1) suspend();
 
     printf("// Kernel initialised, %u.%u ms elapsed\n", (uint32_t) timer_elapsed, (uint32_t) timer_elapsed_f);
 
@@ -127,17 +128,18 @@ void kmain() {
         if ((result = exec_ssb(SSB_SRC_MEM, (uword_t) ssb_payload, argv, NULL, NULL)) < 0)
             panic("payload execution failed, exec_ssb = %d", ret, result);
     } else if (floppy_ready) {
-        printf("// Attempting to mount /dev/fdblk0 (FAT) as /\n");
-        if ((result = fs_mount_root(0x900, &fs_fat)))
-            panic("couldn't mount /dev/fdblk0, fs_mount = %d", ret, result);
+        printf("// Attempting to mount /dev/ata1 (FAT) as /\n");
+        if ((result = fs_mount_root(0x901, &fs_fat)))
+            panic("couldn't mount /dev/ata1, fs_mount = %d", ret, result);
 
-        int fd;
-        printf("// /init\n");
-        if ((fd = open("/init", O_EXEC)) < 0)
-            panic("couldn't execute /init, open = %d", ret, fd);
-
-        if ((result = exec_ssb(SSB_SRC_FILE, (uword_t) fd, argv, NULL, NULL)) < 0)
-            panic("/init execution failed, exec_ssb = %d", ret, result);
+        list_dir_recursively("/", 0);
+//         int fd;
+//         printf("// /init\n");
+//         if ((fd = open("/init", O_EXEC)) < 0)
+//             panic("couldn't execute /init, open = %d", ret, fd);
+//
+//         if ((result = exec_ssb(SSB_SRC_FILE, (uword_t) fd, argv, NULL, NULL)) < 0)
+//             panic("/init execution failed, exec_ssb = %d", ret, result);
     } else panic("no /", ret);
 
     while (1) suspend();

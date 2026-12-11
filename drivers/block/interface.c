@@ -22,7 +22,7 @@ void part_probe() {
         struct nirux_block_driver *drv = (struct nirux_block_driver *) block_devices[i].driver;
         if (drv->read(&block_devices[i], 0, &mbr, 1) < 512 || mbr.magic != 0xaa55)
             continue;
-    
+
         for (size_t j = 0; j < 4; j++) {
             struct mbr_entry *p = &mbr.part[j];
             if ((p->active && p->active != 0x80) || !p->total_sectors || !p->start_lba)
@@ -77,7 +77,7 @@ int block_modctl(uword_t op, void *arg) {
 
                 restrict_device_node(8, addr % 256, 0, GID_RAWDISK, 0660);
 
-                if (addr % 256 > block_devices_counter)
+                if (addr % 256 >= block_devices_counter)
                     block_devices_counter = (addr % 256) + 1;
 
                 if (block_devices[addr % 256].type == BLOCK_DRIVE) part_probe();
@@ -113,7 +113,7 @@ int block_modctl(uword_t op, void *arg) {
                         i32toa(arg + strlen(arg), (uint32_t) pnum, 10, 1);
                     }
                 }
-                
+
                 return 0;
             }
     }

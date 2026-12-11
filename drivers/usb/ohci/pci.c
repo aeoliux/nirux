@@ -84,7 +84,7 @@ int ohci_pci_probe(struct pci_device *pcidev) {
     pcidev->driver = &pci_driver_ohci;
     ohci_pci_reset(pcidev);
     pcidev->driver = NULL;
-    
+
     return ohci_initialised ? 0 : -EIO;
 }
 

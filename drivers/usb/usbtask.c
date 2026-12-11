@@ -62,7 +62,7 @@ static inline uint16_t get_lang_id(struct usb_device *usbdev) {
 
 static inline uint8_t *get_str(struct usb_device *usbdev, uint8_t str, uint8_t *buf, uint8_t n) {
     struct usb_desc_hdr hdr;
-    
+
     uint64_t setup = USB_STRDESC | ((uint64_t) str << 16) | ((uint64_t) usbdev->langid << 32);
     descript(usbdev, setup | (2ULL << 48), &hdr, 2);
 
@@ -91,7 +91,7 @@ void usb_task() {
         kfree(dma);
         thread_exit(EINVAL);
     }
-    
+
     if (usbdev->controller->port_reset(usbdev->addr, usbdev->reserved)) {
         printf("// USBTask /dev/usb%u - port reset failure\n", (uint32_t) usbdev->node);
         kfree(dma);
@@ -117,6 +117,8 @@ void usb_task() {
     get_dconf(usbdev, dma, dconfsiz);
     struct usb_desc_hdr *entry = (struct usb_desc_hdr *) &dma[0];
     int confval = -1;
+    usbdev->ifacescount = 0;
+    usbdev->endpointscound = 0;
     for (size_t i = 0; i < dconfsiz - 1; i += entry->length, entry = (struct usb_desc_hdr *) &dma[i]) {
         if (entry->type == 0x2) {
             struct usb_desc_config *cfg = (struct usb_desc_config *) entry;
@@ -132,29 +134,40 @@ void usb_task() {
 
                 usbdev->ifaces[usbdev->ifacescount++] = iface->iface;
             }
+        } else if (entry->type == 0x5) {
+            struct usb_desc_endpoint *e = (struct usb_desc_endpoint *) entry;
+            if (usbdev->endpointscound < 8)
+                usbdev->endpoints[usbdev->endpointscound++] = e->eaddr;
         }
     }
 
     set_dconf(usbdev, confval);
     usbdev->langid = get_lang_id(usbdev);
 
-    printf("// USBTask /dev/usb%u - vendor:device = %x:%x, class=%x\n", usbdev->node, usbdev->vendor, usbdev->device, usbdev->class);
+    printf("// USBTask /dev/usb%u - vendor:device = %x:%x, class:prot=%x:%x\n", usbdev->node, usbdev->vendor, usbdev->device, usbdev->class, usbdev->protocol);
     puts("// |------ ");
     uint8_t strs[] = { desc.imanufacturer, desc.iproduct, desc.iserial };
     for (size_t i = 0; i < 3; i++) {
         if (strs[i]) {
             uint8_t buf[255];
-            
+
             uint8_t *str = get_str(usbdev, strs[i], buf, 253);
             for (size_t j = 0; j < buf[0] - 2; j += 2) {
                 putchar(str[j]);
             }
 
-            if (i < 2) puts(", ");
+            if (i < 2) putchar(',');
+
+            putchar(' ');
         }
     }
-    
-    putchar('\n');
+
+    puts("(endpoints: ");
+    for (size_t i = 0; i < usbdev->endpointscound; i++) {
+        printf("%x%s", usbdev->endpoints[i], (i < usbdev->endpointscound - 1) ? " " : "");
+    }
+
+    puts(")\n");
 
     while (usbdev->status) suspend();
 

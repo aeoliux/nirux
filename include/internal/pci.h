@@ -113,6 +113,9 @@ int pci_probe_slot(const char *source, uint8_t bus, uint8_t slot);
 uint32_t pci_bar_read32(struct pci_bar *bar, size_t reg);
 void pci_bar_write32(struct pci_bar *bar, size_t reg, uint32_t val);
 
+uint16_t pci_bar_read16(struct pci_bar *bar, size_t reg);
+void pci_bar_write16(struct pci_bar *bar, size_t reg, uint16_t val);
+
 #ifdef YENTA
 extern size_t yentas;
 

@@ -114,7 +114,38 @@ err:
     return -ENOMEM;
 }
 
-
+// int arch_page_unlock(uword_t addr, size_t length, uint8_t flags) {
+//     size_t pages_count = (length + 4095) / 4096;
+//     size_t tables_count = pages_count / 1024;
+//     tables_count = tables_count ? tables_count : 1;
+//
+//     size_t page = addr / 4096;
+//     size_t table = page / 1024;
+//     page %= 1024;
+//
+//     for (size_t t = 0; t < tables_count; t++) {
+//         if (!(page_directory[table + t] & 0x1)) {
+//             if (!(page_tables[table + t] = kalloc(1)))
+//                 goto err;
+//         }
+//
+//         page_directory[table + t] = ((uword_t) page_tables[table + t]) | flags;
+//
+//         for (size_t p = 0; p < pages_count; p++) {
+//             page_tables[table + t][page + p] = (((table + t) * 1024 + page + p) * meminfo.pagesize) | flags;
+//         }
+//     }
+//
+//     return 0;
+//
+// err:
+//     for (size_t t = 0; t < tables_count; t++) {
+//         if (page_directory[table + t] & 0x1)
+//             kfree((void *) (page_directory[table + t] & ~0xfff));
+//     }
+//
+//     return -ENOMEM;
+// }
 
 void arch_setup_ktask() {
     i8259_mask_irq(32);

@@ -43,7 +43,7 @@ struct usb_controller_driver {
 struct usb_device {
     // minor node + status (1 = connected, 0 = disconnected)
     uint8_t node, status;
-    
+
     // transfer control data
     uint8_t usbaddr;
     size_t mps;
@@ -57,10 +57,12 @@ struct usb_device {
     uint8_t protocol;
     uint8_t ifacescount, ifaces[8];
     uint16_t langid;
+    uint8_t endpointscound, endpoints[8];
 
     // controller driver data + driver pointer
     uword_t reserved[5];
     struct usb_controller_driver *controller;
+    void *classdrv;
 } __attribute__((__packed__));
 
 struct usb_class_driver {
@@ -92,7 +94,7 @@ struct ohci_hcca_t {
 } __attribute__((__aligned__(256)));
 
 extern volatile struct ohci_hcca_t *ohci_hcca;
-extern uint32_t ohci_wdh_irqed;
+extern volatile uint32_t ohci_wdh_irqed;
 void ohci_calculate_hcca_addr();
 void ohci_reset(volatile uint32_t *ohci);
 void ohci_rhsc(volatile uint32_t *ohci);

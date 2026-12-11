@@ -5,5 +5,7 @@ KOBJ += \
 
 ifeq ($(ARCH), i386)
 include drivers/block/x86floppy/Makefile
-include drivers/block/isaata/Makefile
 endif
+
+include drivers/block/ata/Makefile
+include drivers/block/scsi/Makefile

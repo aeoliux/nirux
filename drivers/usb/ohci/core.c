@@ -5,7 +5,7 @@
 #include <ioport.h>
 
 size_t ohci_initialised = 0;
-uint32_t ohci_wdh_irqed = 0;
+volatile uint32_t ohci_wdh_irqed = 0;
 
 static volatile uint8_t hcca_raw[sizeof(struct ohci_hcca_t) + 255];
 volatile struct ohci_hcca_t *ohci_hcca = NULL;
@@ -37,16 +37,16 @@ void ohci_rhsc(volatile uint32_t *ohci) {
     uint32_t ports = ohci[0x48 / 4] & 0xff;
     for (size_t p = 0; p < ports; p++) {
         size_t reg = 0x54 / 4 + p;
-        
+
         uint32_t stat = ohci[reg];
         uint32_t chg = stat & 0x1f0000;
 
         if (chg) {
             ohci[reg] = chg;
-            
+
             if (chg & 0x10000) {
                 //printf("// OHCI %u:%u - device %s (%s Mbps)\n", ohci_initialised - 1, p, (stat & 0x1) ? "attached" : "detached", (stat & 0x200) ? "1.5" : "12");
-                
+
                 struct usb_device dev = {
                     .status = stat & 0x1,
                     .addr = (USB_OHCI << 24) | (p << 16) | p,

@@ -51,11 +51,31 @@ void pci_set_field(void *pcidev, uint8_t field) {
     pci_write32(*raw, dev->bus, dev->slot, dev->func, field);
 }
 
+uint16_t pci_bar_read16(struct pci_bar *bar, size_t reg) {
+    if (bar->is_io)
+        return inw(bar->base + reg);
+
+    return *((volatile uint16_t *) ((uint8_t *) bar->base + reg));
+}
+
+void pci_bar_write16(struct pci_bar *bar, size_t reg, uint16_t val) {
+    if (bar->is_io)
+        return outw(bar->base + reg, val);
+
+    *((volatile uint16_t *) ((uint8_t *) bar->base + reg)) = val;
+}
+
 uint32_t pci_bar_read32(struct pci_bar *bar, size_t reg) {
+    if (bar->is_io)
+        return inl(bar->base + reg);
+
     return *((volatile uint32_t *) ((uint8_t *) bar->base + reg));
 }
 
 void pci_bar_write32(struct pci_bar *bar, size_t reg, uint32_t val) {
+    if (bar->is_io)
+            return outl(bar->base + reg, val);
+
     *((volatile uint32_t *) ((uint8_t *) bar->base + reg)) = val;
 }
 
@@ -265,7 +285,7 @@ int pci_probe_slot(const char *source, uint8_t bus, uint8_t slot) {
                         pci_refresh_field(pcidev, (i * sizeof(uint32_t)) + 0x10);
                     }
 
-                    //if (pcidev->bar[i].is_io && pcidev->bar[i].base) printf("// |-- BAR%u: base = %x, size = %x, io = %x\n", i, (uint32_t) pcidev->bar[i].base, (uint32_t) pcidev->bar[i].size, (uint32_t) pcidev->bar[i].is_io);
+                    //if (pcidev->bar[i].base) printf("// |-- BAR%u: base = %x, size = %x, io = %x\n", i, (uint32_t) pcidev->bar[i].base, (uint32_t) pcidev->bar[i].size, (uint32_t) pcidev->bar[i].is_io);
                     if (!pcidev->bar[i].is_io && pcidev->bar[i].base) arch_page_unlock(pcidev->bar[i].base, pcidev->bar[i].size, 0x1b);
                 }
             }

@@ -50,6 +50,7 @@ struct nirux_block_driver {
 } __attribute__((__packed__));
 
 extern struct nirux_block_device block_devices[BLOCK_MAX_DEV];
+extern size_t block_devices_counter;
 
 ssize_t block_read_bytes(struct nirux_block_device *blk, struct nirux_block_driver *drv, size_t seek, void *restrict buf, size_t n);
 ssize_t block_read_block(struct nirux_block_device *blk, struct nirux_block_driver *drv, size_t seek, void *restrict buf, size_t n);

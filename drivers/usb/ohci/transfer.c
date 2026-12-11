@@ -9,18 +9,19 @@
 static volatile struct ohci_ed *ed = NULL;
 static volatile struct ohci_td *td = NULL;
 
-uint8_t ohci_controlled = 0;
+volatile uint8_t ohci_controlled = 0;
 
 static int ohci_control_await(volatile uint32_t *ohci, uint8_t port) {
     uint32_t current = ohci_wdh_irqed;
 
-    ohci[0x4 / 4] &= ~0x10;
-    ohci[0x24 / 4] = 0x0;
     ohci[0x20 / 4] = (uint32_t) ed;
     ohci[0x4 / 4] |= 0x10;
     ohci[0x8 / 4] = 0x2;
 
     while (current == ohci_wdh_irqed) suspend();
+
+    ohci[0x4 / 4] &= ~0x10;
+    ohci[0x24 / 4] = 0x0;
 
     return 0;
 }
@@ -28,7 +29,6 @@ static int ohci_control_await(volatile uint32_t *ohci, uint8_t port) {
 int ohci_control(uint32_t addr, uword_t reserved[5], uint8_t usbaddr, uint8_t speed, size_t mps, uint64_t setup, uint8_t in, void *buf, size_t n) {
     volatile uint32_t *ohci = (volatile uint32_t *) reserved[0];
     uint8_t port = addr & 0xff;
-    size_t reg = 0x54 / 4 + port;
 
     while (ohci_controlled) suspend();
     ohci_controlled = 1;
@@ -39,7 +39,10 @@ int ohci_control(uint32_t addr, uword_t reserved[5], uint8_t usbaddr, uint8_t sp
 
         td = (struct ohci_td *) &ed[1];
     }
-    
+
+    ohci[0x4 / 4] &= ~0x10;
+    ohci[0x24 / 4] = 0x0;
+
     td[0].ctrl = 0x2000000 | 0xE00000 | 0xF0000000;
     td[0].cbp = (uint32_t) &setup;
     td[0].bufend = td[0].cbp + 7;
@@ -74,4 +77,3 @@ int ohci_control(uint32_t addr, uword_t reserved[5], uint8_t usbaddr, uint8_t sp
     ohci_controlled = 0;
     return 0;
 }
-

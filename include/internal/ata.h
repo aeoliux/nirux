@@ -2,12 +2,57 @@
 
 #include <block.h>
 #include <irq.h>
+#include <driver.h>
+#include <pci.h>
+
+struct ata_identified {
+    char name[41];
+    char serial[21];
+    uint8_t type;
+
+    uint8_t dma_modes;
+    uint8_t atapi;
+    uint8_t addressing;
+    uint8_t maxmultiple;
+    uint16_t sector_size;
+    uint64_t total_lba;
+} __attribute__((__packed__));
+
+struct ata_controller {
+    uint16_t dma;
+    uint16_t io;
+    uint16_t ct;
+    uint8_t drives;
+    uint8_t curdrv;
+    uint8_t curindma;
+    uint16_t *irq_buf;
+    size_t irq_expect;
+    uint16_t irq_status;
+} __attribute__((__packed__));
+
+extern struct pci_driver block_ata_pci;
+extern struct nirux_block_driver block_ata;
+extern struct ata_controller ata_controllers[4];
+void ata_pci_irq(struct pci_device *pcidev);
+uword_t ata_isa_irq(struct handler_args *args);
+int ata_identify(struct ata_controller *bus, uint8_t drive, struct ata_identified *restrict result);
+ssize_t ata_read_sectors(struct ata_controller *bus, uint8_t drive, void *buf, uint32_t lba, size_t nsec, uint8_t is_lba);
+
+// -------------------------------------
+//
+// legacy ISA ata drivers
+//
 
 enum ISAATA_BASE_REG {
     ISAATA_PRIM_IO = 0x1f0,
     ISAATA_SCND_IO = 0x170,
     ISAATA_PRIM_CT = 0x3f6,
-    ISAATA_SCND_CT = 0x376
+    ISAATA_SCND_CT = 0x376,
+
+    ISAATA_THRD_IO = 0x1e8,
+    ISAATA_THRD_CT = 0x3e6,
+    ISAATA_FRTH_IO = 0x168,
+    ISAATA_FRTH_CT = 0x386
 };
 
 enum ISAATA_OFF_REG {
@@ -15,7 +60,7 @@ enum ISAATA_OFF_REG {
     ISAATA_REG_ERR = 0x1,
     ISAATA_REG_FEATURES = ISAATA_REG_ERR,
     ISAATA_REG_SECCOUNT = 0x2,
-    
+
     // CHS
     ISAATA_REG_CHS_SECTR = 0x3,
     ISAATA_REG_CHS_CYLLO = 0x4,
@@ -54,28 +99,17 @@ enum ATA_COMMANDS {
     ATA_IDENTIFY = 0xec,
 };
 
-struct ata_identified {
-    char name[41];
-    char serial[21];
-    uint8_t type;
-
-    uint8_t addressing;
-    uint8_t maxmultiple;
-    uint16_t sector_size;
-    uint64_t total_lba;
-} __attribute__((__packed__));
-
 #define ISAATAHDVAL(val, drive, is_lba) ((is_lba << 6) | (drive << 4) | (val) | 0xa0)
 
-extern struct nirux_block_driver block_isaata;
-
-extern size_t isaata_expect[];
-extern uint16_t *isaata_buffers[];
-extern uint16_t isaata_status[];
-extern uword_t (*isaata_irq[])(struct handler_args *);
-
-int isaata_identify(uint8_t bus, uint8_t drive, struct ata_identified *restrict result);
-int isaata_is_errored(uint8_t bus);
-int isaata_is_pio_ready(uint8_t bus);
-
-ssize_t isaata_read_sectors(uint8_t bus, uint8_t drive, void *buf, uint32_t lba, size_t nsec, uint8_t is_lba);
+// extern struct nirux_block_driver block_isaata;
+//
+// extern size_t isaata_expect[];
+// extern uint16_t *isaata_buffers[];
+// extern uint16_t isaata_status[];
+// extern uword_t (*isaata_irq[])(struct handler_args *);
+//
+// int isaata_identify(uint8_t bus, uint8_t drive, struct ata_identified *restrict result);
+// int isaata_is_errored(uint8_t bus);
+// int isaata_is_pio_ready(uint8_t bus);
+//
+// ssize_t isaata_read_sectors(uint8_t bus, uint8_t drive, void *buf, uint32_t lba, size_t nsec, uint8_t is_lba);
