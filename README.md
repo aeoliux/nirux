@@ -15,7 +15,7 @@ Experimental UNIX-like monolithic kernel aimed to support legacy devices (atm).
     - `ioctl` - control device node parameters and states. Used by `dioctl`.
     - `modctl` - used by kernel and device drivers to communicate with interface.
       - Main purpose is to notice interface about detected hardware that corresponds to that interface. Interface should then allocate minor node for that device.
-      - Should at least provide device node name construction (opcode 0xf0000000, where bits 0-7 is major node and 8-15 is minor node).
+      - Should at least provide device node name construction (opcode `0xf0000000`, where bits 0-7 is major node and 8-15 is minor node).
   - `dinfo` iterates over each device node and returns specific information including node name provided by `modctl`.
   - purpose of this architecture is to provide abstraction layer, so it is simple to implement support for new type of hardware and API for userspace to easily interact with each hardware in a standardised way.
   - currently implemented interfaces:
@@ -35,9 +35,10 @@ Experimental UNIX-like monolithic kernel aimed to support legacy devices (atm).
   - **Planned** implementing custom filesystem inspired by FAT which includes support for UNIX permissions and entry types.
 
 ## Hardware supported
+- CPU architectures: `i386` (maybe), `i486`, `i586`, `i686` compatible.
 - PCI devices detection and proper memory mapping.
 - CardBus 32-bit PCCards detection on Yenta-compatible controllers (tested on Toshiba Satellite Pro 470CDT, hotplug unsupported - card must be inserted before PCI bus initialisation, 16-bit PCMCIA unsupported).
-- Storage:
+- Storage (device only up to 4GB, due to wrong implementation using 32-bit seek - to be changed into 64-bit):
   - Read and write from/into IDE LBA28 disk drives. DMA is supported for PCI DMA-capable controllers, if the drive already has DMA enabled (PCI native mode unsupported atm - IRQ unimplemented). (PATA tested, SATA untested).
   - Reading floppy disks using ISA-compatible PC controller (both legacy AT controller and newer 0x90 revision).
 - Video:
