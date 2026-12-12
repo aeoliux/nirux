@@ -80,8 +80,6 @@ void pci_bar_write32(struct pci_bar *bar, size_t reg, uint32_t val) {
 }
 
 uword_t pci_irq(struct handler_args *args) {
-    // printf("IRQ: %u\n", args->int_no);
-
     for (size_t i = 0; i < pci_devices; i++) {
         uint8_t *data = pci_data[i];
         struct pci_device *pcidev = (struct pci_device *) &data[0];

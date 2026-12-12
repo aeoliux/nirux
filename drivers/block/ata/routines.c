@@ -60,21 +60,19 @@ static void ata_dma_stop(struct ata_controller *bus) {
 }
 
 static ssize_t ata_pio_command_perform(struct ata_controller *bus, uint8_t drive, uint16_t *dst, size_t expect, uint8_t command) {
-    while (bus->curindma) suspend();
-    while (ata_is_pio_ready(bus)) inw(bus->io + ISAATA_REG_DATA);
+    while (ata_is_pio_ready(bus) && !bus->curindma) inw(bus->io + ISAATA_REG_DATA);
 
     bus->irq_expect = expect;
     bus->irq_buf = dst;
 
     outb(bus->io + ISAATA_REG_CMD, command);
 
-    int status = ata_await(bus, command, (command == ATA_IDENTIFY || command == ATAPI_IDENTIFY) ? 10 : 500);
+    int status = expect ? ata_await(bus, command, (command == ATA_IDENTIFY || command == ATAPI_IDENTIFY) ? 10 : 500) : 0;
 
     return status ? status : (ssize_t) (expect - bus->irq_expect);
 }
 
 ssize_t ata_pio_lba_command(struct ata_controller *bus, uint8_t drive, uint16_t *dst, size_t expect, uint8_t command, uint32_t lba, size_t nsec) {
-    while (bus->curindma) suspend();
     while (ata_is_busy(bus)) suspend();
 
     ata_lbacontrol(bus, drive, lba, nsec, command != ATA_IDENTIFY && command != ATAPI_IDENTIFY);
@@ -88,10 +86,6 @@ static inline void atastrrev(char *dst, size_t n) {
         dst[i] = dst[i + 1];
         dst[i + 1] = tmp;
     }
-}
-
-ssize_t ata_read_sectors(struct ata_controller *bus, uint8_t drive, void *buf, uint32_t lba, size_t nsec, uint8_t is_lba) {
-    return is_lba ? ata_pio_lba_command(bus, drive, (uint16_t *) buf, nsec * 256, ATA_READ, lba, nsec) * 2 : -ENOSUP;
 }
 
 int ata_identify(struct ata_controller *bus, uint8_t drive, struct ata_identified *restrict result) {
@@ -136,16 +130,25 @@ int ata_identify(struct ata_controller *bus, uint8_t drive, struct ata_identifie
 
     if (bus->dma && (buf[49] & 0x100)) {
         if (buf[53] & 0x4) {
-            result->dma_modes = 0x80 | (buf[88] & 0x7f);
+            result->dma_modes = 0x80 | ((buf[88] & (buf[88] >> 8)) & 0x7f);
             if (!(buf[93] & 0x2000)) {
                 result->dma_modes &= ~0x78;
             }
-        } else {
-            result->dma_modes = buf[63] & 0x7;
+        }
+
+        if (!(result->dma_modes & 0x7f)) {
+            result->dma_modes = (buf[63] & (buf[63] >> 8)) & 0x7;
         }
     } else {
         result->dma_modes = 0;
     }
 
     return 0;
+}
+
+ssize_t ata_read_sectors(struct ata_controller *bus, uint8_t drive, void *buf, uint32_t lba, size_t nsec, uint8_t is_lba) {
+    if ((bus->drives >> (1 + (drive * 2))) & 0x1)
+        return ata_dma_read(bus, drive, buf, nsec * 512, lba, nsec);
+    else
+        return is_lba ? ata_pio_lba_command(bus, drive, (uint16_t *) buf, nsec * 256, ATA_READ, lba, nsec) * 2 : -ENOSUP;
 }

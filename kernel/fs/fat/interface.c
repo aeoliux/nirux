@@ -9,6 +9,7 @@
 
 struct fs_fat_superblock *fs_fat_superblocks = NULL;
 struct fs_fat1x_extended_superblock *fs_fat1x_extended_superblocks = NULL;
+struct fs_fat32_extended_superblock *fs_fat32_extended_superblocks = NULL;
 size_t fs_fat_initialised = 0;
 
 static inline ssize_t fs_fat_kfree_if_empty(ssize_t ret) {
@@ -35,6 +36,7 @@ int fs_fat_initialise(uint16_t device) {
             return fs_fat_kfree_if_empty(-ENOMEM);
 
         fs_fat1x_extended_superblocks = (struct fs_fat1x_extended_superblock *) fs_fat_superblocks->extended_superblock;
+        fs_fat32_extended_superblocks = (struct fs_fat32_extended_superblock *) fs_fat_superblocks->extended_superblock;
     }
     
     if (fs_fat_initialised >= 8)
@@ -45,37 +47,38 @@ int fs_fat_initialise(uint16_t device) {
     if (n < 512)
         return fs_fat_kfree_if_empty(n < 0 ? n : -1);
 
-    if (block->sectors_per_fat) {
-        struct fs_fat1x_extended_superblock *ext = &fs_fat1x_extended_superblocks[fs_fat_initialised];
+    struct fs_fat1x_extended_superblock *ext16 = &fs_fat1x_extended_superblocks[fs_fat_initialised];
+    block->sectors_per_fat = block->sectors_per_fat16;
         
-        if (!strncmp((char *) ext->system_id, "FAT12", 5))
-            block->fat_type = FS_FAT12;
-        else if (!strncmp((char *) ext->system_id, "FAT16", 5))
-            block->fat_type = FS_FAT16;
-        else {
-            printf("// fs_fat unknown FAT type on device %x: ", (uint32_t) device);
-            dwrite(0, NULL, ext->system_id, 8);
-            putchar('\n');
+    if (!strncmp((char *) ext16->system_id, "FAT12", 5))
+        block->fat_type = FS_FAT12;
+    else if (!strncmp((char *) ext16->system_id, "FAT16", 5))
+        block->fat_type = FS_FAT16;
+    else {
+        struct fs_fat32_extended_superblock *ext32 = &fs_fat32_extended_superblocks[fs_fat_initialised];
+        if (strncmp((char *) ext32->system_id, "FAT32", 5)) {
+            printf("// fs_fat invalid superblock on device: %x\n", (uint32_t) device);
             return fs_fat_kfree_if_empty(-ENOSUP);
         }
 
-        size_t buffer_length = ((2 + block->sectors_per_cluster) * block->sector_size);
-        block->buffer = kalloc((buffer_length / meminfo.pagesize) + ((buffer_length % meminfo.pagesize) > 0));
-        if (!block->buffer) {
-            return fs_fat_kfree_if_empty(-ENOMEM);
-        }
-
-        block->device = device;
-    } else {
-        // FAT32 currently unsupported
-        printf("// fs_fat FAT32 unsupported\n");
-
-        return fs_fat_kfree_if_empty(-ENOSUP);
+        block->sectors_per_fat = ext32->sectors_per_fat32;
+        block->root_dir_entries = 0;
+        block->fat_type = FS_FAT32;
     }
+
+    size_t buffer_length = ((2 + block->sectors_per_cluster) * block->sector_size);
+    block->buffer = kalloc((buffer_length / meminfo.pagesize) + ((buffer_length % meminfo.pagesize) > 0));
+    if (!block->buffer) {
+        return fs_fat_kfree_if_empty(-ENOMEM);
+    }
+
+    block->device = device;
 
     block->current_fat_buffered_sector = 0;
     block->current_data_buffered_sector = 0;
     block->sectors_count = block->sectors_count_16 ? block->sectors_count_16 : block->sectors_count;
+
+    printf("// fs_fat initialised device %x with FAT%u filesystem\n", device, (block->fat_type & FS_FAT12) ? 12 : ((block->fat_type & FS_FAT16) ? 16 : 32));
 
     return fs_fat_initialised++;
 }

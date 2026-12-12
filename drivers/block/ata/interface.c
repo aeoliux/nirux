@@ -37,8 +37,14 @@ int ata_pci_probe(struct pci_device *pcidev) {
 
         if (native_scnd && !(pcidev->hdr.pif & 0x4)) {
             pcidev->hdr.pif |= 0x4;
-            pci_set_field(pcidev, 0x4);
+            pci_set_field(pcidev, 0x8);
         }
+
+        pcidev->hdr.command |= 0x5;
+        pci_set_field(pcidev, 0x4);
+        pci_refresh_field(pcidev, 0x4);
+        if (!(pcidev->hdr.command & 0x5))
+            dma = 0;
 
         uint16_t prim_io = native_prim ? pcidev->bar[0].base : ata_non_native[ata_non_native_count++];
         uint16_t prim_ct = native_prim ? pcidev->bar[1].base : ata_non_native[ata_non_native_count++];
@@ -55,6 +61,7 @@ int ata_pci_probe(struct pci_device *pcidev) {
             ata_controllers[ata_controllers_count].ct = prim_ct;
             ata_controllers[ata_controllers_count].drives = 0;
             ata_controllers[ata_controllers_count].curdrv = 0;
+            ata_controllers[ata_controllers_count].curindma = 0;
             ata_controllers_count++;
         }
 
@@ -67,6 +74,7 @@ int ata_pci_probe(struct pci_device *pcidev) {
             ata_controllers[ata_controllers_count].ct = scnd_ct;
             ata_controllers[ata_controllers_count].drives = 0;
             ata_controllers[ata_controllers_count].curdrv = 0;
+            ata_controllers[ata_controllers_count].curindma = 0;
             ata_controllers_count++;
         }
     }
@@ -91,6 +99,7 @@ int ata_probe() {
                 ata_controllers[ata_controllers_count].ct = ata_non_native[i + 1];
                 ata_controllers[ata_controllers_count].drives = 0;
                 ata_controllers[ata_controllers_count].curdrv = 0;
+                ata_controllers[ata_controllers_count].curindma = 0;
                 ata_controllers_count++;
             }
         }
@@ -114,7 +123,7 @@ int ata_probe() {
                     printf(", ATAPI optical drive, name = %s\n", dev.name);
                     break;
                 case BLOCK_UNKNOWN:
-                    printf(", ATAPI unknown drive, name = %s\n", dev.name);
+                    printf(", unknown drive, name = %s, atapi = %s\n", dev.name, dev.atapi ? "yes" : "no");
                     break;
                 default:
                     printf(", invalid probe result\n");
@@ -124,7 +133,7 @@ int ata_probe() {
             if (dev.atapi) {
                 // TODO initialise as SCSI command device
 
-                c->drives |= (1 << (4 + (d * 2))) | (c->dma ? 1 << (5 + (d * 2)) : 0);
+                c->drives |= (1 << (4 + (d * 2))) | ((c->dma && dev.dma_modes) ? 1 << (5 + (d * 2)) : 0);
             } else {
                 struct nirux_block_device blk = {
                     .addr = 8 * 256 + block_devices_counter,
@@ -140,7 +149,7 @@ int ata_probe() {
                 if ((err = block_interface.modctl(BLOCK_MODCTL_REGISTER, &blk)) < 0)
                     continue;
 
-                c->drives |= (1 << (d * 2)) | (c->dma ? 1 << (1 + (d * 2)) : 0);
+                c->drives |= (1 << (d * 2)) | ((c->dma && dev.dma_modes) ? 1 << (1 + (d * 2)) : 0);
             }
         }
     }

@@ -35,18 +35,14 @@ int64_t fs_fat_cluster(
     size_t fat_sector;
     size_t ent_offset;
 
-    if (block->fat_type & FS_FAT16) {
-        // for F12 and F16
-        fat_offset = (block->fat_type & FS_12BIT)
+    fat_offset = (block->fat_type & FS_FAT32)
+        ? (current_cluster * 4)
+        : ((block->fat_type & FS_12BIT)
             ? (current_cluster / 2 + current_cluster)
-            : (current_cluster * 2);
-        fat_sector = fat_offset / block->sector_size + block->reserved_sectors;
-        ent_offset = fat_offset % block->sector_size;
-
-    } else {
-        // for F32
-        return -ENOSUP;
-    }
+            : (current_cluster * 2));
+            
+    fat_sector = fat_offset / block->sector_size + block->reserved_sectors;
+    ent_offset = fat_offset % block->sector_size;
 
     int result = fs_fat_read_fat(block, fat_sector);
     if (result < 0) return result;
@@ -64,7 +60,7 @@ int64_t fs_fat_cluster(
     if (block->fat_type & FS_12BIT)
         entry = (current_cluster & 1) ? entry >> 4 : entry & 0xfff;
     else if (block->fat_type & FS_FAT32)
-        entry &= 0x0fffffff;
+        entry &= 0xfffffff;
 
     return entry;
 }
@@ -80,6 +76,7 @@ int64_t fs_fat_read_cluster(
     uint32_t bad_cluster_sign = 0xfffffff7;
     if          (blk->fat_type & FS_12BIT)      bad_cluster_sign &= 0xfff;
     else if     (blk->fat_type & FS_FAT16)      bad_cluster_sign &= 0xffff;
+    else if     (blk->fat_type & FS_FAT32)      bad_cluster_sign &= 0xfffffff;
     if (next == bad_cluster_sign) {
         printf("// fat attempted to read bad cluster - %u on device %x\n", cluster, blk->device);
         return -EIO;
@@ -104,6 +101,7 @@ static inline uint32_t last_cluster_sign_adjust(struct fs_fat_superblock *blk) {
     uint32_t last_cluster_sign = 0xfffffff8;
     if          (blk->fat_type & FS_12BIT)      last_cluster_sign &= 0xfff;
     else if     (blk->fat_type & FS_FAT16)      last_cluster_sign &= 0xffff;
+    else if     (blk->fat_type & FS_FAT32)      last_cluster_sign &= 0xfffffff;
 
     return last_cluster_sign;
 }

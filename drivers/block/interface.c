@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define PARTBEGIN 132
+#define PARTBEGIN 128
 
 size_t block_devices_counter = 0, block_partitions_counter = 0;
 struct nirux_block_device block_devices[BLOCK_MAX_DEV];
@@ -15,8 +15,8 @@ void part_probe() {
     struct mbr mbr;
 
     block_partitions_counter = 0;
-    for (size_t i = 0; i < PARTBEGIN && i < block_devices_counter && block_partitions_counter < 256 - 132; i++) {
-        if (!block_devices[i].driver || block_devices[i].type != BLOCK_DRIVE)
+    for (size_t i = 0; i < PARTBEGIN && i < block_devices_counter && block_partitions_counter < 256 - 128; i++) {
+        if (!block_devices[i].driver || !(block_devices[i].type && BLOCK_DRIVE))
             continue;
 
         struct nirux_block_driver *drv = (struct nirux_block_driver *) block_devices[i].driver;
@@ -28,7 +28,7 @@ void part_probe() {
             if ((p->active && p->active != 0x80) || !p->total_sectors || !p->start_lba)
                 continue;
 
-            uint8_t daddr = 132 + block_partitions_counter;
+            uint8_t daddr = 128 + block_partitions_counter;
 
             struct nirux_block_device part = {
                 .addr = block_devices[i].addr,
@@ -46,8 +46,6 @@ void part_probe() {
             restrict_device_node(9, daddr, 0, GID_BLOCK, 0660);
             populate_device_node(8, daddr);
             restrict_device_node(8, daddr, 0, GID_RAWDISK, 0660);
-
-            block_partitions_counter++;
 
             if (daddr > block_devices_counter)
                 block_devices_counter = daddr;
@@ -80,7 +78,7 @@ int block_modctl(uword_t op, void *arg) {
                 if (addr % 256 >= block_devices_counter)
                     block_devices_counter = (addr % 256) + 1;
 
-                if (block_devices[addr % 256].type == BLOCK_DRIVE) part_probe();
+                if (block_devices[addr % 256].type && BLOCK_DRIVE) part_probe();
 
                 return 0;
             }

@@ -2,6 +2,7 @@
 
 #include <fs.h>
 #include <driver.h>
+#include <stdint.h>
 
 extern struct fs_driver fs_fat;
 
@@ -30,15 +31,16 @@ struct fs_fat_superblock {
 
     uint16_t    sectors_count_16;
     uint8_t     mdt;
-    uint16_t    sectors_per_fat;
+    uint16_t    sectors_per_fat16;
     uint16_t    sectors_per_track;
     uint16_t    heads_count;
     
     uint32_t    hidden_sectors_count;
     uint32_t    sectors_count;
 
-    uint8_t     extended_superblock[472];
+    uint8_t     extended_superblock[468];
     uint8_t     *buffer;
+    uint32_t    sectors_per_fat;
 } __attribute__((__packed__));
 
 struct fs_fat1x_extended_superblock {
@@ -50,6 +52,25 @@ struct fs_fat1x_extended_superblock {
     uint8_t     system_id[8];
 
     uint8_t     _pad[486];
+} __attribute__((__packed__));
+
+struct fs_fat32_extended_superblock {
+    uint32_t    sectors_per_fat32;
+    uint16_t    flags32;
+    uint16_t    fatver;
+    uint32_t    rootdir_cluster;
+    uint16_t    fs_info;
+    uint16_t    backup_boot;
+    uint8_t     reserved[12];
+
+    uint8_t     disk_no; // DO NOT RELY ON THIS
+    uint8_t     nt_flags;
+    uint8_t     signature;
+    uint8_t     volume_serial[4];
+    uint8_t     volume_label[11];
+    uint8_t     system_id[8];
+
+    uint8_t     _pad[458];
 } __attribute__((__packed__));
 
 struct fs_fat_direntry {

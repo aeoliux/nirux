@@ -25,6 +25,7 @@ struct ata_controller {
     uint8_t drives;
     uint8_t curdrv;
     uint8_t curindma;
+    uint8_t *dma_buf;
     uint16_t *irq_buf;
     size_t irq_expect;
     uint16_t irq_status;
@@ -35,12 +36,15 @@ extern struct nirux_block_driver block_ata;
 extern struct ata_controller ata_controllers[4];
 void ata_pci_irq(struct pci_device *pcidev);
 uword_t ata_isa_irq(struct handler_args *args);
+ssize_t ata_pio_lba_command(struct ata_controller *bus, uint8_t drive, uint16_t *dst, size_t expect, uint8_t command, uint32_t lba, size_t nsec);
 int ata_identify(struct ata_controller *bus, uint8_t drive, struct ata_identified *restrict result);
 ssize_t ata_read_sectors(struct ata_controller *bus, uint8_t drive, void *buf, uint32_t lba, size_t nsec, uint8_t is_lba);
 
+ssize_t ata_dma_read(struct ata_controller *bus, uint8_t drive, uint8_t *dst, size_t expect, uint32_t lba, size_t nsec);
+
 // -------------------------------------
 //
-// legacy ISA ata drivers
+// hardware registers
 //
 
 enum ISAATA_BASE_REG {
@@ -94,6 +98,7 @@ enum ATA_ERROR {
 
 enum ATA_COMMANDS {
     ATA_READ = 0x20,
+    ATA_READ_DMA = 0xc8,
 
     ATAPI_IDENTIFY = 0xa1,
     ATA_IDENTIFY = 0xec,
@@ -101,15 +106,8 @@ enum ATA_COMMANDS {
 
 #define ISAATAHDVAL(val, drive, is_lba) ((is_lba << 6) | (drive << 4) | (val) | 0xa0)
 
-// extern struct nirux_block_driver block_isaata;
-//
-// extern size_t isaata_expect[];
-// extern uint16_t *isaata_buffers[];
-// extern uint16_t isaata_status[];
-// extern uword_t (*isaata_irq[])(struct handler_args *);
-//
-// int isaata_identify(uint8_t bus, uint8_t drive, struct ata_identified *restrict result);
-// int isaata_is_errored(uint8_t bus);
-// int isaata_is_pio_ready(uint8_t bus);
-//
-// ssize_t isaata_read_sectors(uint8_t bus, uint8_t drive, void *buf, uint32_t lba, size_t nsec, uint8_t is_lba);
+struct ata_prdt {
+    uint32_t addr;
+    uint16_t count;
+    uint16_t flags;
+} __attribute__((__packed__));

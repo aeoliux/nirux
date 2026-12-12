@@ -98,12 +98,13 @@ void kmain() {
     pci_bus.init(NULL);
     block_ata.probe();
 
-    // block_isaata.probe();
     // input_ps2pc.initialise();
 
     printf("// Nirux %s %s\n", UNAME_M, UNAME_R);
     printf("// %d KB total memory\n", (meminfo.total - meminfo.reserved) / 1024);
     printf("// %d KB used\n", (meminfo.used - meminfo.reserved) / 1024);
+
+    //while (1) suspend();
 
     uint16_t seek = 0;
     struct nirux_device_info dev = {{0}, {0}, 0, 0};
@@ -112,8 +113,6 @@ void kmain() {
         if (!dev.major || dev.major == 9) continue;
         printf("//      %s: /dev/%s (%u:%u)\n", dev.driver, dev.name, (uint32_t) dev.major, (uint32_t) dev.minor);
     }
-
-    // while (1) suspend();
 
     printf("// Kernel initialised, %u.%u ms elapsed\n", (uint32_t) timer_elapsed, (uint32_t) timer_elapsed_f);
 
@@ -128,18 +127,18 @@ void kmain() {
         if ((result = exec_ssb(SSB_SRC_MEM, (uword_t) ssb_payload, argv, NULL, NULL)) < 0)
             panic("payload execution failed, exec_ssb = %d", ret, result);
     } else if (floppy_ready) {
-        printf("// Attempting to mount /dev/ata1 (FAT) as /\n");
-        if ((result = fs_mount_root(0x901, &fs_fat)))
-            panic("couldn't mount /dev/ata1, fs_mount = %d", ret, result);
+        printf("// Attempting to mount /dev/ata1p0 (FAT) as /\n");
+        if ((result = fs_mount_root(0x980, &fs_fat)))
+            panic("couldn't mount /dev/ata1p0, fs_mount = %d", ret, result);
 
         list_dir_recursively("/", 0);
-//         int fd;
-//         printf("// /init\n");
-//         if ((fd = open("/init", O_EXEC)) < 0)
-//             panic("couldn't execute /init, open = %d", ret, fd);
-//
-//         if ((result = exec_ssb(SSB_SRC_FILE, (uword_t) fd, argv, NULL, NULL)) < 0)
-//             panic("/init execution failed, exec_ssb = %d", ret, result);
+        // int fd;
+        // printf("// /init\n");
+        // if ((fd = open("/init", O_EXEC)) < 0)
+        //     panic("couldn't execute /init, open = %d", ret, fd);
+
+        // if ((result = exec_ssb(SSB_SRC_FILE, (uword_t) fd, argv, NULL, NULL)) < 0)
+        //     panic("/init execution failed, exec_ssb = %d", ret, result);
     } else panic("no /", ret);
 
     while (1) suspend();

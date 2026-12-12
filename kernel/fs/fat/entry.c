@@ -81,13 +81,14 @@ ssize_t fs_fat_fetch_entry(
         dir_start =
             (blk->sectors_per_fat * blk->fats_count + blk->reserved_sectors);
     } else if (!parent && (blk->fat_type & FS_FAT32)) {
-        return -ENOSUP;
+        struct fs_fat32_extended_superblock *spb = (struct fs_fat32_extended_superblock *) blk->extended_superblock;
+        dir_start = spb->rootdir_cluster;
     } else {
         dir_start = parent->ref;
     }
 
     struct fs_fat_direntry *dir = (struct fs_fat_direntry *) &blk->buffer[1024];
-    ssize_t offset = read_sector_for_entry(blk, dir_start, *seek, !parent && blk->fat_type & FS_FAT16);
+    ssize_t offset = read_sector_for_entry(blk, dir_start, *seek, !parent && (blk->fat_type & FS_FAT16));
     if (offset < 0)
         return offset;
 
