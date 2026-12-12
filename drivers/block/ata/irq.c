@@ -25,7 +25,7 @@ void ata_common_irq(uint8_t bus) {
         return;
     }
 
-    c->irq_status = 0;
+    c->irq_status = 0x100;
 
     if (!(st & 0x8))
         return;

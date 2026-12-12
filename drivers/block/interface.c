@@ -16,7 +16,7 @@ void part_probe() {
 
     block_partitions_counter = 0;
     for (size_t i = 0; i < PARTBEGIN && i < block_devices_counter && block_partitions_counter < 256 - 128; i++) {
-        if (!block_devices[i].driver || !(block_devices[i].type && BLOCK_DRIVE))
+        if (!block_devices[i].driver || !(block_devices[i].type & BLOCK_DRIVE))
             continue;
 
         struct nirux_block_driver *drv = (struct nirux_block_driver *) block_devices[i].driver;
@@ -28,7 +28,7 @@ void part_probe() {
             if ((p->active && p->active != 0x80) || !p->total_sectors || !p->start_lba)
                 continue;
 
-            uint8_t daddr = 128 + block_partitions_counter;
+            uint8_t daddr = 128 + block_partitions_counter++;
 
             struct nirux_block_device part = {
                 .addr = block_devices[i].addr,
@@ -40,6 +40,8 @@ void part_probe() {
                 .reserved = (void *) p->start_lba,
             };
 
+            printf("// block d=%x p=%x - part: %u, lba: %u, sectors: %u\n", part.addr, daddr, j, p->start_lba, p->total_sectors);
+
             memcpy(&block_devices[daddr], &part, sizeof(struct nirux_block_device));
 
             populate_device_node(9, daddr);
@@ -47,8 +49,8 @@ void part_probe() {
             populate_device_node(8, daddr);
             restrict_device_node(8, daddr, 0, GID_RAWDISK, 0660);
 
-            if (daddr > block_devices_counter)
-                block_devices_counter = daddr;
+            if (daddr >= block_devices_counter)
+                block_devices_counter = daddr + 1;
         }
     }
 }
@@ -131,11 +133,23 @@ ssize_t block_read(uint8_t major, uint8_t minor, size_t seek, void *restrict buf
     struct nirux_block_device *blk = &block_devices[minor];
     struct nirux_block_driver *drv = (struct nirux_block_driver *) blk->driver;
 
+    if (!drv || !drv->read)
+        return -ENOSUP;
+
     return (major == 9) ? block_read_block(blk, drv, seek, buf, n) : block_read_bytes(blk, drv, seek, buf, n);
 }
 
 ssize_t block_write(uint8_t major, uint8_t minor, size_t seek, const void *buf, size_t n) {
-    return -ENOSUP;
+    if (minor > block_devices_counter || block_devices[minor].type == 0x0)
+        return -ENXIO;
+
+    struct nirux_block_device *blk = &block_devices[minor];
+    struct nirux_block_driver *drv = (struct nirux_block_driver *) blk->driver;
+
+    if (!drv || !drv->write)
+        return -ENOSUP;
+
+    return (major == 9) ? block_write_block(blk, drv, seek, buf, n) : block_write_bytes(blk, drv, seek, buf, n);
 }
 
 int block_ioctl(uint8_t major, uint8_t minor, int op, void *arg) {

@@ -14,7 +14,7 @@ int main(int argc, char **argv) {
 
     int pid = syscall(2);
     if (!pid) {
-        puts("init: cloned (pid = 5)!\n");
+        puts("init: cloned!\n");
 
         for (int i = 0; i < 500000; i++);
 

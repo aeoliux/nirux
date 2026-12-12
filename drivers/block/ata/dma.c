@@ -38,6 +38,9 @@ static ssize_t ata_dma_perform(struct ata_controller *bus, uint8_t drive, uint8_
     size_t done = 0;
     while (expect > 0) {
         size_t n = expect % (64 * 1024);
+        if (semi_dma && !dma_command)
+            memcpy(dma_buf, ((uint8_t *) dst) + done, n);
+
         set_prdt(bus, 0, dma_buf, n & 0xffff, 1);
 
         outb(bus->dma + 0, 0x0);
@@ -45,7 +48,7 @@ static ssize_t ata_dma_perform(struct ata_controller *bus, uint8_t drive, uint8_
         outb(bus->dma + 0, dma_command);
         outb(bus->dma + 2, (inb(bus->dma + 2) & 0x60) | 0x6);
 
-        ata_pio_lba_command(bus, drive, NULL, 0, command, lba, nsec);
+        ata_pio_lba_command(bus, drive, NULL, 0, command, lba, (n + 511) / 512);
 
         outb(bus->dma + 0, dma_command | 0x1);
 
@@ -59,7 +62,7 @@ static ssize_t ata_dma_perform(struct ata_controller *bus, uint8_t drive, uint8_
 
         bus->irq_status = 0;
         
-        if (semi_dma)
+        if (semi_dma && dma_command == 0x8)
             memcpy(((uint8_t *) dst) + done, dma_buf, n);
 
         expect -= n;
@@ -72,6 +75,10 @@ static ssize_t ata_dma_perform(struct ata_controller *bus, uint8_t drive, uint8_
     return done;
 }
 
-ssize_t ata_dma_read(struct ata_controller *bus, uint8_t drive, uint8_t *dst, size_t expect, uint32_t lba, size_t nsec) {
-    return ata_dma_perform(bus, drive, 0x8, dst, expect, ATA_READ_DMA, lba, nsec);
+ssize_t ata_dma_read(struct ata_controller *bus, uint8_t drive, uint8_t *dst, uint32_t lba, size_t nsec) {
+    return ata_dma_perform(bus, drive, 0x8, dst, nsec * 512, ATA_READ_DMA, lba, nsec);
+}
+
+ssize_t ata_dma_write(struct ata_controller *bus, uint8_t drive, uint8_t *dst, uint32_t lba, size_t nsec) {
+    return ata_dma_perform(bus, drive, 0x0, dst, nsec * 512, ATA_WRITE_DMA, lba, nsec);
 }

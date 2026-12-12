@@ -1,3 +1,4 @@
+#include "stdint.h"
 #include <ata.h>
 #include <ioport.h>
 #include <stdio.h>
@@ -21,7 +22,7 @@ static inline int ata_is_busy(struct ata_controller *bus) {
 }
 
 static inline int ata_await(struct ata_controller *bus, uint8_t command, size_t timeout) {
-    while (bus->irq_expect && !bus->irq_status && timeout > 0) {
+    while (bus->irq_expect && !(bus->irq_status & ~0x100) && timeout > 0) {
         timeout--;
         suspend();
     }
@@ -31,12 +32,25 @@ static inline int ata_await(struct ata_controller *bus, uint8_t command, size_t 
         return -EIO;
     }
 
-    uint16_t status = bus->irq_status;
+    uint16_t status = bus->irq_status & ~0x100;
     bus->irq_status = 0;
 
     if (status && command != ATA_IDENTIFY && command != ATAPI_IDENTIFY) printf("// ata io=%x, ct=%x, d=%x - command %x ata error %x\n", bus->io, bus->ct, bus->curdrv, (uint32_t) command, (uint32_t) status);
 
     return status ? -EIO : 0;
+}
+
+static inline ssize_t ata_pio_write(struct ata_controller *bus, uint16_t *dst, size_t n) {
+    ssize_t done = 0;
+    while (done < n) {
+        outw(bus->io + ISAATA_REG_DATA, dst[done++]);
+        iowait();
+        iowait();
+        iowait();
+        iowait();
+    }
+
+    return done;
 }
 
 void ata_set_hd(struct ata_controller *bus, uint8_t drive, uint32_t addr, uint8_t is_lba) {
@@ -59,25 +73,31 @@ static void ata_dma_stop(struct ata_controller *bus) {
         outb(bus->dma, 0x0);
 }
 
-static ssize_t ata_pio_command_perform(struct ata_controller *bus, uint8_t drive, uint16_t *dst, size_t expect, uint8_t command) {
+static ssize_t ata_pio_command_perform(struct ata_controller *bus, uint8_t drive, uint16_t *dst, ssize_t expect, uint8_t command) {
     while (ata_is_pio_ready(bus) && !bus->curindma) inw(bus->io + ISAATA_REG_DATA);
 
-    bus->irq_expect = expect;
-    bus->irq_buf = dst;
+    bus->irq_expect = expect > 0 ? expect : 0;
+    bus->irq_buf = expect > 0 ? dst : NULL;
 
     outb(bus->io + ISAATA_REG_CMD, command);
 
-    int status = expect ? ata_await(bus, command, (command == ATA_IDENTIFY || command == ATAPI_IDENTIFY) ? 10 : 500) : 0;
+    ssize_t status = (expect > 0) ? ata_await(bus, command, (command == ATA_IDENTIFY || command == ATAPI_IDENTIFY) ? 10 : 500) : 0;
+    if (expect < 0)
+        status = ata_pio_write(bus, dst, -expect);
 
     return status ? status : (ssize_t) (expect - bus->irq_expect);
 }
 
-ssize_t ata_pio_lba_command(struct ata_controller *bus, uint8_t drive, uint16_t *dst, size_t expect, uint8_t command, uint32_t lba, size_t nsec) {
+ssize_t ata_pio_lba_command(struct ata_controller *bus, uint8_t drive, uint16_t *dst, ssize_t expect, uint8_t command, uint32_t lba, size_t nsec) {
     while (ata_is_busy(bus)) suspend();
 
     ata_lbacontrol(bus, drive, lba, nsec, command != ATA_IDENTIFY && command != ATAPI_IDENTIFY);
 
-    return ata_pio_command_perform(bus, drive, dst, expect, command);
+    ssize_t ret = ata_pio_command_perform(bus, drive, dst, expect, command);
+    if (ret < 0 && command != ATA_IDENTIFY && command != ATAPI_IDENTIFY)
+        printf("// ata io=%x, ct=%x, d=%x - error at lba=%u, nsec=%u, ptr=%x, ex=%d\n", bus->io, bus->ct, bus->curdrv, lba, nsec, dst, expect);
+
+    return ret;
 }
 
 static inline void atastrrev(char *dst, size_t n) {
@@ -148,7 +168,19 @@ int ata_identify(struct ata_controller *bus, uint8_t drive, struct ata_identifie
 
 ssize_t ata_read_sectors(struct ata_controller *bus, uint8_t drive, void *buf, uint32_t lba, size_t nsec, uint8_t is_lba) {
     if ((bus->drives >> (1 + (drive * 2))) & 0x1)
-        return ata_dma_read(bus, drive, buf, nsec * 512, lba, nsec);
+        return ata_dma_read(bus, drive, buf, lba, nsec);
     else
         return is_lba ? ata_pio_lba_command(bus, drive, (uint16_t *) buf, nsec * 256, ATA_READ, lba, nsec) * 2 : -ENOSUP;
+}
+
+ssize_t ata_write_sectors(struct ata_controller *bus, uint8_t drive, const void *buf, uint32_t lba, size_t nsec, uint8_t is_lba) {
+    ssize_t status;
+    if ((bus->drives >> (1 + (drive * 2))) & 0x1)
+        status = ata_dma_write(bus, drive, (uint8_t *) buf, lba, nsec);
+    else
+        status = is_lba ? ata_pio_lba_command(bus, drive, (uint16_t *) buf, -(nsec * 256), ATA_WRITE, lba, nsec) * 2 : -ENOSUP;
+
+    ata_pio_lba_command(bus, drive, NULL, 0, ATA_CACHE_FLUSH, lba, nsec);
+
+    return status;
 }

@@ -45,12 +45,11 @@ static inline ssize_t read_sector_for_entry(struct fs_fat_superblock *blk, size_
         size_t offset_in_clus = absolute_offset % (blk->sector_size * blk->sectors_per_cluster);
         
         offset = offset_in_clus % blk->sector_size;
-        sector = blk->reserved_sectors + (blk->sectors_per_fat * blk->fats_count) + (blk->root_dir_entries * 32 / blk->sector_size) + ((cluster - 2) * blk->sectors_per_cluster) + absolute_offset / blk->sector_size;
+        sector = blk->reserved_sectors + (blk->sectors_per_fat * blk->fats_count) + (blk->root_dir_entries * 32 / blk->sector_size) + ((cluster - 2) * blk->sectors_per_cluster) + offset_in_clus / blk->sector_size;
     }
-
-    size_t entry_absolute_offset = sector * blk->sector_size;
     
     if (!blk->current_data_buffered_sector || blk->current_data_buffered_sector != sector) {
+        size_t entry_absolute_offset = sector * blk->sector_size;
         int result = dread(blk->device, &entry_absolute_offset, &blk->buffer[1024], blk->sector_size);
         if (result < blk->sector_size)
             return (result < 0) ? result : -EIO;
@@ -94,22 +93,15 @@ ssize_t fs_fat_fetch_entry(
 
     dir = &dir[offset];
 
-    if (dir->attr == 0x0)
-        return 0;
-
     if (
-        ((dir->attr & 0xf) != 0xf) && (
-            (dir->attr & 0x8) || 
-            (blk->fat_type & FS_FAT16 && dir->cluster_low == 0x0) ||
-            (dir->cluster_high == 0x0 && dir->cluster_low == 0x0) ||
-            (parent && parent->ref == dir->cluster_low)
-        )
+        ((dir->attr & 0xf) != 0xf) && (dir->attr & 0x8)
     ) {
         (*seek)++;
         return fs_fat_fetch_entry(device, parent, entry, seek);
     }
 
     int long_fname = 0;
+    memset(entry->filename, 0, sizeof(entry->filename));
     while ((dir->attr & 0xf) == 0xf) {
         struct fs_fat_longfname *lnam = (struct fs_fat_longfname *) dir;
         dir = &dir[1];
@@ -136,17 +128,24 @@ ssize_t fs_fat_fetch_entry(
         }
     }
 
-    if (!(dir->attr & 0x30))
+    if (!dir->name[0])
         return 0;
+
+    uint64_t cluster = (blk->fat_type & FS_FAT16) ? dir->cluster_low : (((uint64_t) dir->cluster_high << 16) | (uint64_t) dir->cluster_low);
+
+    if ((uint8_t) dir->name[0] == 0xe5 || (dir->attr && !(dir->attr & 0x30)) || dir->name[0] == '.') {
+        (*seek)++;
+        return fs_fat_fetch_entry(device, parent, entry, seek);
+    }
 
     entry->uid = 0;
     entry->gid = 0;
     entry->mode = 0755;
-    entry->parent_ref = parent ? parent->ref : 0;
+    entry->parent_ref = dir_start;
     entry->type = (dir->attr & 0x10) ? FS_DIR : FS_FILE;
     entry->last_access = 0;
     entry->size = dir->size;
-    entry->ref = (blk->fat_type & FS_FAT16) ? dir->cluster_low : ((dir->cluster_high << 16) | dir->cluster_low);
+    entry->ref = cluster;
 
     if (!long_fname) {
         ssize_t i, j;
@@ -160,7 +159,7 @@ ssize_t fs_fat_fetch_entry(
             memcpy(entry->filename + i + 1, &c, 1);
             memcpy(entry->filename + i + 2, dir->name + 8, j);
             j++;
-        }
+        } else j = 1;
 
         entry->filename[i + j] = 0;
     }

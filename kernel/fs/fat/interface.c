@@ -32,20 +32,26 @@ ssize_t fs_get_index_for_device(uint16_t device) {
 
 int fs_fat_initialise(uint16_t device) {
     if (!fs_fat_superblocks) {
-        if ((fs_fat_superblocks = kalloc(4)) == NULL)
+        if ((fs_fat_superblocks = kalloc(4)) == NULL) {
+            printf("// fs_fat not enough memory for superblocks buffer\n");
             return fs_fat_kfree_if_empty(-ENOMEM);
+        }
 
         fs_fat1x_extended_superblocks = (struct fs_fat1x_extended_superblock *) fs_fat_superblocks->extended_superblock;
         fs_fat32_extended_superblocks = (struct fs_fat32_extended_superblock *) fs_fat_superblocks->extended_superblock;
     }
     
-    if (fs_fat_initialised >= 8)
+    if (fs_fat_initialised >= 8) {
+        printf("// fs_fat supports only up to 8 filesystems\n");
         return fs_fat_kfree_if_empty(-ENOMEM);
+    }
 
     struct fs_fat_superblock *block = &fs_fat_superblocks[fs_fat_initialised];
     ssize_t n = dread(device, NULL, block, 512);
-    if (n < 512)
+    if (n < 512) {
+        printf("// fs_fat superblock read attempt on %x ended with %d\n", device, n);
         return fs_fat_kfree_if_empty(n < 0 ? n : -1);
+    }
 
     struct fs_fat1x_extended_superblock *ext16 = &fs_fat1x_extended_superblocks[fs_fat_initialised];
     block->sectors_per_fat = block->sectors_per_fat16;
@@ -64,11 +70,13 @@ int fs_fat_initialise(uint16_t device) {
         block->sectors_per_fat = ext32->sectors_per_fat32;
         block->root_dir_entries = 0;
         block->fat_type = FS_FAT32;
+        printf("// fs_fat32 rdc=%u, spt32=%u, spc=%u\n", ext32->rootdir_cluster, ext32->sectors_per_fat32, block->sectors_per_cluster);
     }
 
     size_t buffer_length = ((2 + block->sectors_per_cluster) * block->sector_size);
     block->buffer = kalloc((buffer_length / meminfo.pagesize) + ((buffer_length % meminfo.pagesize) > 0));
     if (!block->buffer) {
+        printf("// fs_fat not enough memory for fat buffer (length: %u)\n", buffer_length);
         return fs_fat_kfree_if_empty(-ENOMEM);
     }
 

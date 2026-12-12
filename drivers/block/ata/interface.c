@@ -158,7 +158,14 @@ int ata_probe() {
 }
 
 ssize_t ata_write(struct nirux_block_device *drive, size_t seek, const void *buf, size_t n) {
-    return -ENOSUP;
+    uint8_t d = (drive->type >> 11) & 0x1;
+    uint8_t b = (drive->type >> 8) & 0x7;
+    uint8_t a = (drive->type >> 12) & 0xf;
+
+    if (b >= ata_controllers_count)
+        return -ENXIO;
+
+    return ata_write_sectors(&ata_controllers[b], d, buf, seek, n, a);
 }
 
 ssize_t ata_read(struct nirux_block_device *drive, size_t seek, void *restrict buf, size_t n) {
