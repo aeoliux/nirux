@@ -51,7 +51,7 @@ struct task_section {
     uword_t ptr; // PAGE ALIGNED
 } __attribute__((__packed__));
 
-#define MAXFDS ((4096 - 121 - (7 * sizeof(uword_t))) / (int) sizeof(uint64_t) / 2)
+#define MAXFDS ((int) ((4096 - 121 - (7 * sizeof(uword_t))) / (int) sizeof(uint64_t) / 2))
 #define MAX_CHILDS ((8192 - 125 - (38 * sizeof(uword_t)) - (MAXFDS * 2 * sizeof(uint64_t))) / sizeof(pid_t))
 
 struct task {

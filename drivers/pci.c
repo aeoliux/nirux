@@ -328,13 +328,13 @@ static int pci_probe() {
     return 0;
 }
 
-ssize_t pci_read(uint8_t major, uint8_t minor, size_t seek, void *restrict buf, size_t n) {
+ssize_t pci_read(uint8_t major, uint8_t minor, uint64_t seek, void *restrict buf, size_t n) {
     // implement read
 
     return -ENOSUP;
 }
 
-ssize_t pci_write(uint8_t major, uint8_t minor, size_t seek, const void *buf, size_t n) {
+ssize_t pci_write(uint8_t major, uint8_t minor, uint64_t seek, const void *buf, size_t n) {
     // implement write
 
     return -ENOSUP;

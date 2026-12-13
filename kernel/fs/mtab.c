@@ -141,7 +141,7 @@ ssize_t fs_read_dir(const char *path, size_t *seek, struct fs_direntry *restrict
     return *seek;
 }
 
-ssize_t fs_read_path(const char *path, size_t seek, void *restrict buf, size_t n) {
+ssize_t fs_read_path(const char *path, uint64_t seek, void *restrict buf, size_t n) {
     struct fs_direntry entry;
     struct fs *mnt;
 

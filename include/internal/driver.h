@@ -40,9 +40,9 @@ struct nirux_interface_driver {
     int (*init)(void *arg);
 
     // Read from device node
-    ssize_t (*read)(uint8_t major, uint8_t minor, size_t seek, void *restrict buf, size_t n);
+    ssize_t (*read)(uint8_t major, uint8_t minor, uint64_t seek, void *restrict buf, size_t n);
     // Write to device node
-    ssize_t (*write)(uint8_t major, uint8_t minor, size_t seek, const void *buf, size_t n);
+    ssize_t (*write)(uint8_t major, uint8_t minor, uint64_t seek, const void *buf, size_t n);
     // Send I/O commands to the device
     int (*ioctl)(uint8_t major, uint8_t minor, int op, void *arg);
     // Optional (can be NULL)! Send commands to interface driver (ex. register device driver)

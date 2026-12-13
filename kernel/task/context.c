@@ -1,3 +1,4 @@
+#include "unistd.h"
 #include <signal.h>
 #include <ioport.h>
 #include <kmem.h>
@@ -89,6 +90,12 @@ void task_exit(struct task *t, uint16_t state, uint64_t substate) {
         struct task *c = pidtable_task(cpid);
         if (c && c->parent == t->pid)
             c->parent = 1;
+    }
+
+    if (!t->is_kthread) {
+        for (size_t i = 0; i < MAXFDS; i++)
+            if (t->fds[i * 2])
+                close_at_task(t, i);
     }
 
     ienable();

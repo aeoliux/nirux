@@ -31,7 +31,7 @@ int dinfo(uint16_t *seek, struct nirux_device_info *dev) {
     return -1;
 }
 
-ssize_t dread(uint16_t addr, size_t *seek, void *restrict buf, size_t n) {
+ssize_t dread(uint16_t addr, uint64_t *seek, void *restrict buf, size_t n) {
     struct nirux_device_node *node = get_node(addr);
     if (node) {
         ssize_t r = node->iface->read(addr / 256, addr % 256, seek ? *seek : 0, buf, n);
@@ -43,7 +43,7 @@ ssize_t dread(uint16_t addr, size_t *seek, void *restrict buf, size_t n) {
     return -ENXIO;
 }
 
-ssize_t dwrite(uint16_t addr, size_t *seek, const void *buf, size_t n) {
+ssize_t dwrite(uint16_t addr, uint64_t *seek, const void *buf, size_t n) {
     struct nirux_device_node *node = get_node(addr);
     if (node) {
         ssize_t w = node->iface->write(addr / 256, addr % 256, seek ? *seek : 0, buf, n);

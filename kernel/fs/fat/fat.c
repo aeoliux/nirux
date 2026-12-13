@@ -8,12 +8,12 @@
 
 int fs_fat_read_fat(
     struct fs_fat_superblock *block,
-    size_t fat_sector
+    uint64_t fat_sector
 ) {
     if (block->current_fat_buffered_sector && block->current_fat_buffered_sector == fat_sector)
         return 0;
 
-    size_t seek = fat_sector * block->sector_size;
+    uint64_t seek = fat_sector * block->sector_size;
     ssize_t result = dread(
         block->device,
         &seek,
@@ -29,17 +29,17 @@ int fs_fat_read_fat(
 
 int64_t fs_fat_cluster(
     struct fs_fat_superblock *block,
-    size_t current_cluster
+    uint32_t current_cluster
 ) {
-    size_t fat_offset;
-    size_t fat_sector;
-    size_t ent_offset;
+    uint64_t fat_offset;
+    uint64_t fat_sector;
+    uint64_t ent_offset;
 
     fat_offset = (block->fat_type & FS_FAT32)
-        ? (current_cluster * 4)
+        ? ((uint64_t) current_cluster * 4)
         : ((block->fat_type & FS_12BIT)
-            ? (current_cluster / 2 + current_cluster)
-            : (current_cluster * 2));
+            ? ((uint64_t) current_cluster / 2 + current_cluster)
+            : ((uint64_t) current_cluster * 2));
             
     fat_sector = fat_offset / block->sector_size + block->reserved_sectors;
     ent_offset = fat_offset % block->sector_size;
@@ -67,7 +67,7 @@ int64_t fs_fat_cluster(
 
 int64_t fs_fat_read_cluster(
     struct fs_fat_superblock *blk,
-    size_t cluster
+    uint32_t cluster
 ) {
     int64_t next_i64 = fs_fat_cluster(blk, cluster);
     if (next_i64 <= 0) return next_i64;
@@ -82,9 +82,9 @@ int64_t fs_fat_read_cluster(
         return -EIO;
     }
 
-    size_t cluster_sector =
-        blk->reserved_sectors + (blk->sectors_per_fat * blk->fats_count) + (blk->root_dir_entries * 32 / blk->sector_size) + ((cluster - 2) * blk->sectors_per_cluster);
-    size_t cluster_offset = cluster_sector * blk->sector_size;
+    uint64_t cluster_sector =
+        (uint64_t) blk->reserved_sectors + (blk->sectors_per_fat * blk->fats_count) + (blk->root_dir_entries * 32 / blk->sector_size) + ((cluster - 2) * blk->sectors_per_cluster);
+    uint64_t cluster_offset = cluster_sector * blk->sector_size;
 
     if (!blk->current_data_buffered_sector || blk->current_data_buffered_sector != cluster_sector) {
         ssize_t result = dread(blk->device, &cluster_offset, &blk->buffer[1024], blk->sector_size * blk->sectors_per_cluster);
@@ -108,11 +108,11 @@ static inline uint32_t last_cluster_sign_adjust(struct fs_fat_superblock *blk) {
 
 int64_t fs_fat_seek_clusters(
     struct fs_fat_superblock *blk,
-    size_t cluster,
-    size_t seek_to_byte
+    uint32_t cluster,
+    uint64_t seek_to_byte
 ) {
     int64_t clus = cluster;
-    size_t seeked = 0;
+    uint64_t seeked = 0;
     uint32_t last_cluster_sign = last_cluster_sign_adjust(blk);
     while (seek_to_byte / (blk->sector_size * blk->sectors_per_cluster) > seeked) {
         clus = fs_fat_cluster(blk, clus);
@@ -138,7 +138,7 @@ ssize_t fs_fat_read(
     uint16_t device,
     const struct fs_direntry *dir,
     void *restrict buf,
-    size_t seek,
+    uint64_t seek,
     size_t n
 ) {
     ssize_t ind = fs_get_index_for_device(device);

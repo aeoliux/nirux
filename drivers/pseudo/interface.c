@@ -32,7 +32,7 @@ struct pseudo_node pseudo_nodes[] = {
     {"random",  PSEUDO_NODE_RANDOM,                 0666}
 };
 
-ssize_t pseudo_read(uint8_t major, uint8_t minor, size_t seek, void *restrict buf, size_t n) {
+ssize_t pseudo_read(uint8_t major, uint8_t minor, uint64_t seek, void *restrict buf, size_t n) {
     if (minor > 4)
         return -ENXIO;
 
@@ -62,7 +62,7 @@ ssize_t pseudo_read(uint8_t major, uint8_t minor, size_t seek, void *restrict bu
     return -ENOSUP;
 }
 
-ssize_t pseudo_write(uint8_t major, uint8_t minor, size_t seek, const void *buf, size_t n) {
+ssize_t pseudo_write(uint8_t major, uint8_t minor, uint64_t seek, const void *buf, size_t n) {
     if (minor > 4)
         return -ENXIO;
 

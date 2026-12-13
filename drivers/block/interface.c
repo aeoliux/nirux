@@ -3,6 +3,7 @@
 #include <modctl.h>
 #include <block.h>
 #include <driver.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -126,7 +127,7 @@ int block_init(void *arg) {
     return res ? res : claim_device_node(9, &block_interface);
 }
 
-ssize_t block_read(uint8_t major, uint8_t minor, size_t seek, void *restrict buf, size_t n) {
+ssize_t block_read(uint8_t major, uint8_t minor, uint64_t seek, void *restrict buf, size_t n) {
     if (minor > block_devices_counter || block_devices[minor].type == 0x0)
         return -ENXIO;
 
@@ -139,7 +140,7 @@ ssize_t block_read(uint8_t major, uint8_t minor, size_t seek, void *restrict buf
     return (major == 9) ? block_read_block(blk, drv, seek, buf, n) : block_read_bytes(blk, drv, seek, buf, n);
 }
 
-ssize_t block_write(uint8_t major, uint8_t minor, size_t seek, const void *buf, size_t n) {
+ssize_t block_write(uint8_t major, uint8_t minor, uint64_t seek, const void *buf, size_t n) {
     if (minor > block_devices_counter || block_devices[minor].type == 0x0)
         return -ENXIO;
 

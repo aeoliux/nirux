@@ -15,7 +15,7 @@ static inline void set_prdt(struct ata_controller *bus, size_t index, uint8_t *d
     prdt[index].flags = last ? 0x8000 : 0x0;
 }
 
-static ssize_t ata_dma_perform(struct ata_controller *bus, uint8_t drive, uint8_t dma_command, uint8_t *dst, size_t expect, uint8_t command, uint32_t lba, size_t nsec) {
+static ssize_t ata_dma_perform(struct ata_controller *bus, uint8_t drive, uint8_t dma_command, uint8_t *dst, size_t expect, uint8_t command, uint64_t lba, size_t nsec) {
     while (bus->curindma || in_dma) suspend();
     
     uint8_t semi_dma = 0;
@@ -75,10 +75,10 @@ static ssize_t ata_dma_perform(struct ata_controller *bus, uint8_t drive, uint8_
     return done;
 }
 
-ssize_t ata_dma_read(struct ata_controller *bus, uint8_t drive, uint8_t *dst, uint32_t lba, size_t nsec) {
+ssize_t ata_dma_read(struct ata_controller *bus, uint8_t drive, uint8_t *dst, uint64_t lba, size_t nsec) {
     return ata_dma_perform(bus, drive, 0x8, dst, nsec * 512, ATA_READ_DMA, lba, nsec);
 }
 
-ssize_t ata_dma_write(struct ata_controller *bus, uint8_t drive, uint8_t *dst, uint32_t lba, size_t nsec) {
+ssize_t ata_dma_write(struct ata_controller *bus, uint8_t drive, uint8_t *dst, uint64_t lba, size_t nsec) {
     return ata_dma_perform(bus, drive, 0x0, dst, nsec * 512, ATA_WRITE_DMA, lba, nsec);
 }

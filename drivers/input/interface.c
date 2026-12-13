@@ -52,7 +52,7 @@ static inline char flush_char(struct nirux_input_device *dev) {
     return dev->fifo[current];
 }
 
-ssize_t input_read(uint8_t major, uint8_t minor, size_t seek, void *restrict buf, size_t n) {
+ssize_t input_read(uint8_t major, uint8_t minor, uint64_t seek, void *restrict buf, size_t n) {
     struct nirux_input_device *dev = NULL;
     int ret;
     if ((ret = identify(major, minor, &dev))) return ret;
@@ -87,7 +87,7 @@ ssize_t input_read(uint8_t major, uint8_t minor, size_t seek, void *restrict buf
     }
 }
 
-ssize_t input_write(uint8_t major, uint8_t minor, size_t seek, const void *buf, size_t n) {
+ssize_t input_write(uint8_t major, uint8_t minor, uint64_t seek, const void *buf, size_t n) {
     struct nirux_input_device *dev = NULL;
     int ret;
     if ((ret = identify(major, minor, &dev))) return ret;

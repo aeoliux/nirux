@@ -45,7 +45,7 @@ struct fs_driver {
         uint16_t device,
         const struct fs_direntry *entry,
         void *restrict buf,
-        size_t seek,
+        uint64_t seek,
         size_t n
     );
 
@@ -53,7 +53,7 @@ struct fs_driver {
         uint16_t device,
         const struct fs_direntry *entry,
         const void *buf,
-        size_t seek,
+        uint64_t seek,
         size_t n
     );
 
@@ -96,7 +96,7 @@ extern struct nirux_interface_driver fs_interface;
 
 int fs_mount_root(uint16_t device, struct fs_driver *fsdrv);
 ssize_t fs_get_mountpoint(const char *path, size_t *offset);
-ssize_t fs_read_path(const char *path, size_t seek, void *restrict buf, size_t n);
+ssize_t fs_read_path(const char *path, uint64_t seek, void *restrict buf, size_t n);
 ssize_t fs_read_dir(const char *path, size_t *seek, struct fs_direntry *restrict out);
 ssize_t fs_resolve_file(const char *pth, struct fs **mnt, struct fs_direntry *restrict file);
 

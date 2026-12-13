@@ -15,8 +15,7 @@ enum fs_fat_type {
 };
 
 struct fs_fat_superblock {
-    uint32_t    current_data_buffered_sector;
-    uint32_t    current_fat_buffered_sector;
+    uint64_t    current_data_buffered_sector;
     uint8_t     fat_type;
     uint16_t    device; // here we gonna store device number and FAT
                         // fs type and that fills oem and jump instructions
@@ -38,8 +37,9 @@ struct fs_fat_superblock {
     uint32_t    hidden_sectors_count;
     uint32_t    sectors_count;
 
-    uint8_t     extended_superblock[468];
+    uint8_t     extended_superblock[460];
     uint8_t     *buffer;
+    uint64_t    current_fat_buffered_sector;
     uint32_t    sectors_per_fat;
 } __attribute__((__packed__));
 
@@ -114,7 +114,7 @@ int64_t fs_fat_cluster(
 
 int fs_fat_read_fat(
     struct fs_fat_superblock *block,
-    size_t fat_sector
+    uint64_t fat_sector
 );
 
 ssize_t fs_fat_fetch_entry(
@@ -132,7 +132,7 @@ int64_t fs_fat_cluster(
 int64_t fs_fat_seek_clusters(
     struct fs_fat_superblock *blk,
     size_t cluster,
-    size_t seek_to_byte
+    uint64_t seek_to_byte
 );
 
 int64_t fs_fat_read_cluster(
@@ -144,6 +144,6 @@ ssize_t fs_fat_read(
     uint16_t device,
     const struct fs_direntry *dir,
     void *restrict buf,
-    size_t seek,
+    uint64_t seek,
     size_t n
 );

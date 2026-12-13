@@ -164,6 +164,13 @@ pid_t task_clone(struct task *t) {
         sectioned++;
     }
 
+    for (size_t fd = 0; fd < MAXFDS; fd++) {
+        if (new->fds[fd * 2]) {
+            struct file_descriptor *f = (struct file_descriptor *) new->fds[fd * 2];
+            f->tasks++;
+        }
+    }
+
     new->pagedir = arch_setup_pages(new->sections, new->occupied);
     if (!new->pagedir)
         goto error;

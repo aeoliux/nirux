@@ -28,7 +28,7 @@ static inline ssize_t terminal_find_node(uint8_t major) {
     return -1;
 }
 
-ssize_t terminal_read(uint8_t major, uint8_t minor, size_t seek, void *restrict buf, size_t n) {
+ssize_t terminal_read(uint8_t major, uint8_t minor, uint64_t seek, void *restrict buf, size_t n) {
     int index = terminal_find_node(major);
     if (index != -1 && terminal_drivers[index]->terms_count)
         return terminal_drivers[index]->read(minor, buf, n);
@@ -36,7 +36,7 @@ ssize_t terminal_read(uint8_t major, uint8_t minor, size_t seek, void *restrict 
     return -ENOSUP;
 }
 
-ssize_t terminal_write(uint8_t major, uint8_t minor, size_t seek, const void *buf, size_t n) {
+ssize_t terminal_write(uint8_t major, uint8_t minor, uint64_t seek, const void *buf, size_t n) {
     int index = terminal_find_node(major);
     if (index != -1 && terminal_drivers[index]->terms_count)
         return terminal_drivers[index]->write(minor, buf, n);

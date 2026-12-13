@@ -21,7 +21,7 @@ static inline uint64_t seek_partition(struct nirux_block_device **blk) {
 uint8_t block_read_buffer[4096];
 static volatile uint8_t buffer_occupied = 0;
 
-static ssize_t block_on_bytes(struct nirux_block_device *blk, struct nirux_block_driver *drv, uint8_t write, size_t seek, void *buf, size_t n) {
+static ssize_t block_on_bytes(struct nirux_block_device *blk, struct nirux_block_driver *drv, uint8_t write, uint64_t seek, void *buf, size_t n) {
     uint64_t part_seek = seek_partition(&blk);
 
     uint64_t middle_sectors_start = (seek / blk->sector_size) + ((seek % blk->sector_size) > 0) + part_seek;
@@ -88,7 +88,7 @@ static ssize_t block_on_bytes(struct nirux_block_device *blk, struct nirux_block
     return nread * blk->sector_size + left_remaining_bytes + rght_remaining_bytes;
 }
 
-ssize_t block_on_block(struct nirux_block_device *blk, struct nirux_block_driver *drv, uint8_t write, size_t seek, void *restrict buf, size_t n) {
+ssize_t block_on_block(struct nirux_block_device *blk, struct nirux_block_driver *drv, uint8_t write, uint64_t seek, void *restrict buf, size_t n) {
     if ((n % blk->sector_size) && n > 4096)
         return -EINVAL;
 
@@ -119,18 +119,18 @@ ssize_t block_on_block(struct nirux_block_device *blk, struct nirux_block_driver
     return (size_t) result > n ? (ssize_t) n : result;
 }
 
-ssize_t block_read_bytes(struct nirux_block_device *blk, struct nirux_block_driver *drv, size_t seek, void *restrict buf, size_t n) {
+ssize_t block_read_bytes(struct nirux_block_device *blk, struct nirux_block_driver *drv, uint64_t seek, void *restrict buf, size_t n) {
     return block_on_bytes(blk, drv, 0, seek, buf, n);
 }
 
-ssize_t block_write_bytes(struct nirux_block_device *blk, struct nirux_block_driver *drv, size_t seek, const void *buf, size_t n) {
+ssize_t block_write_bytes(struct nirux_block_device *blk, struct nirux_block_driver *drv, uint64_t seek, const void *buf, size_t n) {
     return block_on_bytes(blk, drv, 1, seek, (void *) buf, n);
 }
 
-ssize_t block_read_block(struct nirux_block_device *blk, struct nirux_block_driver *drv, size_t seek, void *restrict buf, size_t n) {
+ssize_t block_read_block(struct nirux_block_device *blk, struct nirux_block_driver *drv, uint64_t seek, void *restrict buf, size_t n) {
     return block_on_block(blk, drv, 0, seek, buf, n);
 }
 
-ssize_t block_write_block(struct nirux_block_device *blk, struct nirux_block_driver *drv, size_t seek, const void *buf, size_t n) {
+ssize_t block_write_block(struct nirux_block_device *blk, struct nirux_block_driver *drv, uint64_t seek, const void *buf, size_t n) {
     return block_on_block(blk, drv, 1, seek, (void *) buf, n);
 }

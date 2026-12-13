@@ -121,7 +121,6 @@ ssize_t vtt_read(uint8_t minor, void *restrict buf, size_t n) {
         if (vtt->input_index)
             r = bufcpy(vtt, buf, vtt->input_index);
 
-        size_t index = r;
         while (r < n) {
             while (!vtt->input_index) suspend();
             int16_t ret = parse_char(vtt, buf, 0, &r);

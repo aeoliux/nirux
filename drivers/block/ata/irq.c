@@ -14,7 +14,7 @@ void ata_common_irq(uint8_t bus) {
         if (bm_stat & 0x4) {
             outb(c->dma + 0, c->curindma == 0x8 ? 0x8 : 0x0);
             outb(c->dma + 2, (bm_stat & 0x60) | 0x6);
-            c->irq_status = (bm_stat << 8) | st & 0x21 | 0x100;
+            c->irq_status = (bm_stat << 8) | (st & 0x21) | 0x100;
             return;
         }
     }
@@ -31,7 +31,6 @@ void ata_common_irq(uint8_t bus) {
         return;
 
     size_t n = 0;
-    size_t expect = 256;
     while (n < 256) {
         uint16_t word = inw(c->io + ISAATA_REG_DATA);
 

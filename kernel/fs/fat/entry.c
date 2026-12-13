@@ -1,4 +1,3 @@
-#include "stdint.h"
 #include <errno.h>
 #include <fs.h>
 #include <fs/fat.h>
@@ -25,8 +24,8 @@ static inline size_t set_fnam(char *dst, const void *s, size_t n) {
     return i;
 }
 
-static inline ssize_t read_sector_for_entry(struct fs_fat_superblock *blk, size_t dir_start, size_t entry, uint8_t is_root) {
-    size_t sector, offset;
+static inline ssize_t read_sector_for_entry(struct fs_fat_superblock *blk, uint32_t dir_start, size_t entry, uint8_t is_root) {
+    uint64_t sector, offset;
     if (is_root) {
         if (entry >= blk->root_dir_entries)
             return -EIO;
@@ -34,7 +33,7 @@ static inline ssize_t read_sector_for_entry(struct fs_fat_superblock *blk, size_
         sector = dir_start + ((32 * entry) / blk->sector_size);
         offset = (32 * entry) % blk->sector_size;
     } else {
-        size_t absolute_offset = 32 * entry;
+        uint64_t absolute_offset = 32 * entry;
         int64_t cluster = fs_fat_seek_clusters(blk, dir_start, absolute_offset);
         if (cluster < 0)
             return cluster;
@@ -42,14 +41,14 @@ static inline ssize_t read_sector_for_entry(struct fs_fat_superblock *blk, size_
         if (cluster == 0)
             return -ENOENT;
         
-        size_t offset_in_clus = absolute_offset % (blk->sector_size * blk->sectors_per_cluster);
+        uint64_t offset_in_clus = absolute_offset % (blk->sector_size * blk->sectors_per_cluster);
         
         offset = offset_in_clus % blk->sector_size;
-        sector = blk->reserved_sectors + (blk->sectors_per_fat * blk->fats_count) + (blk->root_dir_entries * 32 / blk->sector_size) + ((cluster - 2) * blk->sectors_per_cluster) + offset_in_clus / blk->sector_size;
+        sector = (uint64_t) blk->reserved_sectors + (blk->sectors_per_fat * blk->fats_count) + (blk->root_dir_entries * 32 / blk->sector_size) + ((cluster - 2) * blk->sectors_per_cluster) + offset_in_clus / blk->sector_size;
     }
     
     if (!blk->current_data_buffered_sector || blk->current_data_buffered_sector != sector) {
-        size_t entry_absolute_offset = sector * blk->sector_size;
+        uint64_t entry_absolute_offset = sector * blk->sector_size;
         int result = dread(blk->device, &entry_absolute_offset, &blk->buffer[1024], blk->sector_size);
         if (result < blk->sector_size)
             return (result < 0) ? result : -EIO;

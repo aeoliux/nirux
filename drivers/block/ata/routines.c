@@ -59,18 +59,13 @@ void ata_set_hd(struct ata_controller *bus, uint8_t drive, uint32_t addr, uint8_
     bus->curdrv = drive;
 }
 
-void ata_lbacontrol(struct ata_controller *bus, uint8_t drive, uint32_t lba, size_t nsec, uint8_t is_lba) {
+void ata_lbacontrol(struct ata_controller *bus, uint8_t drive, uint64_t lba, size_t nsec, uint8_t is_lba) {
     outb(bus->io + ISAATA_REG_LBA_LO, lba & 0xff);
     outb(bus->io + ISAATA_REG_LBA_MI, (lba >> 8) & 0xff);
     outb(bus->io + ISAATA_REG_LBA_HI, (lba >> 16) & 0xff);
     outb(bus->io + ISAATA_REG_SECCOUNT, nsec & 0xff);
 
     return ata_set_hd(bus, drive, (lba >> 24) & 0xff, is_lba);
-}
-
-static void ata_dma_stop(struct ata_controller *bus) {
-    if (bus->dma)
-        outb(bus->dma, 0x0);
 }
 
 static ssize_t ata_pio_command_perform(struct ata_controller *bus, uint8_t drive, uint16_t *dst, ssize_t expect, uint8_t command) {
@@ -88,7 +83,7 @@ static ssize_t ata_pio_command_perform(struct ata_controller *bus, uint8_t drive
     return status ? status : (ssize_t) (expect - bus->irq_expect);
 }
 
-ssize_t ata_pio_lba_command(struct ata_controller *bus, uint8_t drive, uint16_t *dst, ssize_t expect, uint8_t command, uint32_t lba, size_t nsec) {
+ssize_t ata_pio_lba_command(struct ata_controller *bus, uint8_t drive, uint16_t *dst, ssize_t expect, uint8_t command, uint64_t lba, size_t nsec) {
     while (ata_is_busy(bus)) suspend();
 
     ata_lbacontrol(bus, drive, lba, nsec, command != ATA_IDENTIFY && command != ATAPI_IDENTIFY);
@@ -166,14 +161,14 @@ int ata_identify(struct ata_controller *bus, uint8_t drive, struct ata_identifie
     return 0;
 }
 
-ssize_t ata_read_sectors(struct ata_controller *bus, uint8_t drive, void *buf, uint32_t lba, size_t nsec, uint8_t is_lba) {
+ssize_t ata_read_sectors(struct ata_controller *bus, uint8_t drive, void *buf, uint64_t lba, size_t nsec, uint8_t is_lba) {
     if ((bus->drives >> (1 + (drive * 2))) & 0x1)
         return ata_dma_read(bus, drive, buf, lba, nsec);
     else
         return is_lba ? ata_pio_lba_command(bus, drive, (uint16_t *) buf, nsec * 256, ATA_READ, lba, nsec) * 2 : -ENOSUP;
 }
 
-ssize_t ata_write_sectors(struct ata_controller *bus, uint8_t drive, const void *buf, uint32_t lba, size_t nsec, uint8_t is_lba) {
+ssize_t ata_write_sectors(struct ata_controller *bus, uint8_t drive, const void *buf, uint64_t lba, size_t nsec, uint8_t is_lba) {
     ssize_t status;
     if ((bus->drives >> (1 + (drive * 2))) & 0x1)
         status = ata_dma_write(bus, drive, (uint8_t *) buf, lba, nsec);

@@ -37,15 +37,15 @@ pid_t pidtable_register(struct task *t) {
         nextpid++;
     }
 
-    if (nextpid >= max_pids) {
+    if ((size_t) nextpid >= max_pids) {
         nextpid = 2;
         critical_search = 1;
     }
 
-    while (pidtab[nextpid] && nextpid < max_pids)
+    while (pidtab[nextpid] && (size_t) nextpid < max_pids)
         nextpid++;
 
-    if (nextpid >= max_pids) {
+    if ((size_t) nextpid >= max_pids) {
         if (critical_search) return -EAGAIN;
         return pidtable_register(t);
     }

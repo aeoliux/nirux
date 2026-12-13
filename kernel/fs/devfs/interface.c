@@ -39,7 +39,7 @@ ssize_t devfs_read(
     uint16_t device,
     const struct fs_direntry *entry,
     void *restrict buf,
-    size_t seek,
+    uint64_t seek,
     size_t n
 ) {
     if (entry->type & ~FS_NODE)
@@ -52,7 +52,7 @@ ssize_t devfs_write(
     uint16_t device,
     const struct fs_direntry *entry,
     const void *buf,
-    size_t seek,
+    uint64_t seek,
     size_t n
 ) {
     if (entry->type & ~FS_NODE)

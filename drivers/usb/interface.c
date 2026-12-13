@@ -1,4 +1,3 @@
-#include <signal.h>
 #include <sys/wait.h>
 #include <task.h>
 #include <usb.h>
@@ -13,13 +12,13 @@
 struct usb_device usb_devices[32];
 size_t usb_n_dev = 0;
 
-ssize_t usb_read(uint8_t major, uint8_t minor, size_t seek, void *restrict buf, size_t n) {
+ssize_t usb_read(uint8_t major, uint8_t minor, uint64_t seek, void *restrict buf, size_t n) {
     // implement read
 
     return -ENOSUP;
 }
 
-ssize_t usb_write(uint8_t major, uint8_t minor, size_t seek, const void *buf, size_t n) {
+ssize_t usb_write(uint8_t major, uint8_t minor, uint64_t seek, const void *buf, size_t n) {
     // implement write
 
     return -ENOSUP;
@@ -49,7 +48,7 @@ int usb_modctl(uword_t op, void *arg) {
                 return -EINVAL;
 
             p = find_by_addr(dev->addr);
-            size_t dst = (p >= 0) ? p : usb_n_dev++;
+            size_t dst = (p >= 0) ? (size_t) p : usb_n_dev++;
             if (dst >= 32) {
                 if (usb_n_dev > 32) usb_n_dev--;
 

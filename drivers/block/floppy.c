@@ -74,12 +74,12 @@ static inline ssize_t block_floppy_perform(struct nirux_block_floppy_driver *dri
     return driver->perform(drive, command, seek, buf, n);
 }
 
-ssize_t block_floppy_write(struct nirux_block_device *drive, size_t seek, const void *buf, size_t n) {
+ssize_t block_floppy_write(struct nirux_block_device *drive, uint64_t seek, const void *buf, size_t n) {
     struct nirux_block_floppy_driver *driver = (struct nirux_block_floppy_driver *) drive->reserved;
     return block_floppy_perform(driver, drive->type, BLOCK_FLOPPY_WRITE, seek, (void *) buf, n);
 }
 
-ssize_t block_floppy_read(struct nirux_block_device *drive, size_t seek, void *restrict buf, size_t n) {
+ssize_t block_floppy_read(struct nirux_block_device *drive, uint64_t seek, void *restrict buf, size_t n) {
     struct nirux_block_floppy_driver *driver = (struct nirux_block_floppy_driver *) drive->reserved;
     return block_floppy_perform(driver, drive->type, BLOCK_FLOPPY_READ, seek, buf, n);
 }

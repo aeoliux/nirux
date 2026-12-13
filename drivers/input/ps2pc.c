@@ -125,7 +125,7 @@ static inline int _ps2pc_command_on_port(uint8_t port, uint8_t cmd, uint8_t *par
         suspend();
     }
 
-    return timeout > 0 ? fifo_i : -EIO;
+    return timeout > 0 ? (int) fifo_i : -EIO;
 }
 
 int ps2pc_command_on_port(uint8_t port, uint8_t cmd, uint8_t *param) {

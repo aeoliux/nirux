@@ -106,7 +106,7 @@ int open_at_task(struct task *t, const char *path, int flags, uint32_t mode) {
 int open(const char *path, int flags, ...) {
     uint32_t *mode = (uint32_t *) ((uint8_t *) &flags + sizeof(int));
 
-    return open_at_task(current_task, path, flags, flags & 0x8 ? *mode : 0);
+    return open_at_task(current_task, path, flags, flags & 0x8 ? (*mode) : 0);
 }
 
 off_t lseek(int fd, off_t offset, int whence) {
@@ -199,7 +199,7 @@ int dup(int fd) {
         return new_fd;
 
     current_task->fds[new_fd * 2] = current_task->fds[fd * 2];
-    current_task->fds[new_fd * 2] = 0;
+    current_task->fds[new_fd * 2 + 1] = 0;
 
     return new_fd;
 }
@@ -209,6 +209,8 @@ int close_at_task(struct task *t, int fd) {
     if (!f) return -EBADF;
 
     if (f->tasks) f->tasks--;
+    t->fds[fd * 2] = 0;
+    t->fds[fd * 2 + 1] = 0;
 
     return 0;
 }

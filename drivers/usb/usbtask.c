@@ -152,7 +152,7 @@ void usb_task() {
             uint8_t buf[255];
 
             uint8_t *str = get_str(usbdev, strs[i], buf, 253);
-            for (size_t j = 0; j < buf[0] - 2; j += 2) {
+            for (uint8_t j = 0; j < buf[0] - 2; j += 2) {
                 putchar(str[j]);
             }
 
@@ -163,7 +163,7 @@ void usb_task() {
     }
 
     puts("(endpoints: ");
-    for (size_t i = 0; i < usbdev->endpointscound; i++) {
+    for (uint8_t i = 0; i < usbdev->endpointscound; i++) {
         printf("%x%s", usbdev->endpoints[i], (i < usbdev->endpointscound - 1) ? " " : "");
     }
 

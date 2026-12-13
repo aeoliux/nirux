@@ -92,7 +92,7 @@ uword_t syscall(struct handler_args *args) {
             only_root(t);
             check_mem_perm(t, args->arg3);
 
-            size_t seek = args->arg2;
+            uint64_t seek = args->arg2;
             switch (args->arg0) {
                 case SYS_DREAD: return (uword_t) dread((uint16_t) args->arg1, &seek, (void *) args->arg3, args->arg4);
                 case SYS_DWRITE: return (uword_t) dwrite((uint16_t) args->arg1, &seek, (void *) args->arg3, args->arg4);

@@ -36,13 +36,13 @@ extern struct nirux_block_driver block_ata;
 extern struct ata_controller ata_controllers[4];
 void ata_pci_irq(struct pci_device *pcidev);
 uword_t ata_isa_irq(struct handler_args *args);
-ssize_t ata_pio_lba_command(struct ata_controller *bus, uint8_t drive, uint16_t *dst, ssize_t expect, uint8_t command, uint32_t lba, size_t nsec);
+ssize_t ata_pio_lba_command(struct ata_controller *bus, uint8_t drive, uint16_t *dst, ssize_t expect, uint8_t command, uint64_t lba, size_t nsec);
 int ata_identify(struct ata_controller *bus, uint8_t drive, struct ata_identified *restrict result);
-ssize_t ata_read_sectors(struct ata_controller *bus, uint8_t drive, void *buf, uint32_t lba, size_t nsec, uint8_t is_lba);
-ssize_t ata_write_sectors(struct ata_controller *bus, uint8_t drive, const void *buf, uint32_t lba, size_t nsec, uint8_t is_lba);
+ssize_t ata_read_sectors(struct ata_controller *bus, uint8_t drive, void *buf, uint64_t lba, size_t nsec, uint8_t is_lba);
+ssize_t ata_write_sectors(struct ata_controller *bus, uint8_t drive, const void *buf, uint64_t lba, size_t nsec, uint8_t is_lba);
 
-ssize_t ata_dma_read(struct ata_controller *bus, uint8_t drive, uint8_t *dst, uint32_t lba, size_t nsec);
-ssize_t ata_dma_write(struct ata_controller *bus, uint8_t drive, uint8_t *dst, uint32_t lba, size_t nsec);
+ssize_t ata_dma_read(struct ata_controller *bus, uint8_t drive, uint8_t *dst, uint64_t lba, size_t nsec);
+ssize_t ata_dma_write(struct ata_controller *bus, uint8_t drive, uint8_t *dst, uint64_t lba, size_t nsec);
 
 // -------------------------------------
 //

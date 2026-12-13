@@ -16,11 +16,11 @@ struct framebuffer_minor_node {
 } __attribute__((__packed__)) framebuffer_devices[NFBDEV_MAX_OUTPUTS];
 uint8_t framebuffer_devices_counter = 0;
 
-ssize_t video_read(uint8_t major, uint8_t minor, size_t seek, void *restrict buf, size_t n) {
+ssize_t video_read(uint8_t major, uint8_t minor, uint64_t seek, void *restrict buf, size_t n) {
     return -ENOSUP;
 }
 
-ssize_t video_write(uint8_t major, uint8_t minor, size_t seek, const void *buf, size_t n) {
+ssize_t video_write(uint8_t major, uint8_t minor, uint64_t seek, const void *buf, size_t n) {
     struct framebuffer_minor_node *fbnode = &framebuffer_devices[minor];
     if (framebuffer_devices_counter <= minor || !fbnode->driver || !fbnode->driver->outputs_count)
         return -ENXIO;

@@ -34,8 +34,8 @@ struct nirux_device_info {
 };
 
 int dinfo(uint16_t *seek, struct nirux_device_info *dev);
-ssize_t dread(uint16_t addr, size_t *seek, void *restrict buf, size_t n);
-ssize_t dwrite(uint16_t addr, size_t *seek, const void *buf, size_t n);
+ssize_t dread(uint16_t addr, uint64_t *seek, void *restrict buf, size_t n);
+ssize_t dwrite(uint16_t addr, uint64_t *seek, const void *buf, size_t n);
 int dioctl(uint16_t addr, int op, void *arg);
 int dchown(uint16_t addr, uint16_t uid, uint16_t gid);
 int dchmod(uint16_t addr, uint16_t mode);
