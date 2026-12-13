@@ -38,7 +38,7 @@ Experimental UNIX-like monolithic kernel aimed to support legacy devices (atm).
 - CPU architectures: `i386` (maybe), `i486`, `i586`, `i686` compatible.
 - PCI devices detection and proper memory mapping.
 - CardBus 32-bit PCCards detection on Yenta-compatible controllers (tested on Toshiba Satellite Pro 470CDT, hotplug unsupported - card must be inserted before PCI bus initialisation, 16-bit PCMCIA unsupported).
-- Storage (device only up to 4GB, due to wrong implementation using 32-bit seek - to be changed into 64-bit):
+- Storage:
   - Read and write from/into IDE LBA28 disk drives. DMA is supported for PCI DMA-capable controllers, if the drive already has DMA enabled (PCI native mode unsupported atm - IRQ unimplemented). (PATA tested, SATA untested).
   - Reading floppy disks using ISA-compatible PC controller (both legacy AT controller and newer 0x90 revision).
 - Video:

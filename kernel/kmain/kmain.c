@@ -96,14 +96,14 @@ void kmain() {
     if(vtt_initialise(4)) return;
     puts("// Initialised virtual terminal driver\n");
 
-    // int floppy_ready = !block_floppy_driver.probe();
+    block_floppy_driver.probe();
 
     pci_bus.init(NULL);
     block_ata.probe();
 
     // while (1) suspend();
 
-    // input_ps2pc.initialise();
+    input_ps2pc.initialise();
 
     printf("// Nirux %s %s\n", UNAME_M, UNAME_R);
     printf("// %d KB total memory\n", (meminfo.total - meminfo.reserved) / 1024);

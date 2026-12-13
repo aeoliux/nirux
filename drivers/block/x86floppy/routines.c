@@ -29,10 +29,10 @@ static inline int x86floppy_is_executing() {
 }
 
 static inline int x86floppy_await() {
-    int timeout = 10000000;
+    int timeout = 100;
 
     while (!x86floppy_irqed && timeout > 0) {
-        iowait();
+        suspend();
         timeout--;
     }
 
