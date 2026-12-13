@@ -25,7 +25,7 @@ static inline struct task *find_next_alive() {
                     ptr->state = TASK_RUNNING;
                     return ptr;
                 }
-                break;
+                continue;
             case TASK_EXITED:
             case TASK_FAULT:
             case TASK_KILLED:
@@ -34,10 +34,11 @@ static inline struct task *find_next_alive() {
                 if (ptr->is_kthread)
                     kfreen(ptr, sizeof(struct task) / meminfo.pagesize);
                 
-                break;
+                continue;
         }
     }
 
+    ptr = startedWith;
     if (ptr->state != TASK_RUNNING) panic("no active tasks: %x", ip, (uint32_t) ptr->state);
 
     return ptr;

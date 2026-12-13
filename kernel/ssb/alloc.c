@@ -58,7 +58,7 @@ int exec_ssb(int src_type, uword_t src, const char **argv, const char **envp, st
 
     hdr->section_count = (SECTION_COUNT - 1 < hdr->section_count) ? SECTION_COUNT - 1 : hdr->section_count;
 
-    uword_t ustacksiz = ustacksiz = (uword_t) sc[0].length / meminfo.pagesize;
+    uword_t ustacksiz = (uword_t) sc[0].length / meminfo.pagesize;
     size_t argc = veclen(argv), envc = veclen(envp);
     size_t envsize = argc + envc;
 

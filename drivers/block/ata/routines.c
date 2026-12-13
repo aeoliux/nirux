@@ -148,11 +148,14 @@ int ata_identify(struct ata_controller *bus, uint8_t drive, struct ata_identifie
             result->dma_modes = 0x80 | ((buf[88] & (buf[88] >> 8)) & 0x7f);
             if (!(buf[93] & 0x2000)) {
                 result->dma_modes &= ~0x78;
+            } else {
+                printf("// ata io=%x ct=%x d=%x - udma_full=%x, udma_masked=%x\n", bus->io, bus->ct, drive, buf[88] & 0x7f, result->dma_modes & ~0x80);
             }
         }
 
         if (!(result->dma_modes & 0x7f)) {
             result->dma_modes = (buf[63] & (buf[63] >> 8)) & 0x7;
+            printf("// ata io=%x ct=%x d=%x - dma_full=%x, dma_masked=%x\n", bus->io, bus->ct, drive, buf[63] & 0x7, result->dma_modes);
         }
     } else {
         result->dma_modes = 0;

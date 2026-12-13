@@ -114,7 +114,7 @@ void kmain() {
     printf("// Boot-time populated devices:\n");
     while (dinfo(&seek, &dev) != -1) {
         if (!dev.major || dev.major == 9) continue;
-        printf("//     size_t n %s: /dev/%s (%u:%u)\n", dev.driver, dev.name, (uint32_t) dev.major, (uint32_t) dev.minor);
+        printf("//     %s: /dev/%s (%u:%u)\n", dev.driver, dev.name, (uint32_t) dev.major, (uint32_t) dev.minor);
     }
 
     printf("// Kernel initialised, %u.%u ms elapsed\n", (uint32_t) timer_elapsed, (uint32_t) timer_elapsed_f);
