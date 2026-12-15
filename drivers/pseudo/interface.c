@@ -40,7 +40,7 @@ ssize_t pseudo_read(uint8_t major, uint8_t minor, uint64_t seek, void *restrict 
     uint32_t limit, mode = pseudo_nodes[minor].mode;
     switch (mode & 0xff000000) {
         case PSEUDO_NODE_STDIO:
-            result = read(4, buf, n);
+            result = read(3, buf, n);
 
             return (result >= 0) ? result : dread(0x400, &seek, buf, n);
         case PSEUDO_NODE_REDIRECT:
@@ -70,7 +70,7 @@ ssize_t pseudo_write(uint8_t major, uint8_t minor, uint64_t seek, const void *bu
     uint32_t mode = pseudo_nodes[minor].mode;
     switch (mode & 0xff000000) {
         case PSEUDO_NODE_STDIO:
-            result = write(4, buf, n);    
+            result = write(3, buf, n);    
 
             return (result >= 0) ? result : dwrite(0x400, &seek, buf, n);
         case PSEUDO_NODE_REDIRECT:

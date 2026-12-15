@@ -37,10 +37,13 @@ struct fs_fat_superblock {
     uint32_t    hidden_sectors_count;
     uint32_t    sectors_count;
 
-    uint8_t     extended_superblock[460];
+    uint8_t     extended_superblock[457];
     uint8_t     *buffer;
     uint64_t    current_fat_buffered_sector;
     uint32_t    sectors_per_fat;
+    
+    uint8_t     sector_shift;
+    uint16_t    sector_mask;
 } __attribute__((__packed__));
 
 struct fs_fat1x_extended_superblock {

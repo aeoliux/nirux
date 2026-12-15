@@ -50,6 +50,7 @@ uword_t x86floppy_flush_buffer();
 int x86floppy_init(uint32_t *drives, size_t n);
 int x86floppy_reset();
 void x86floppy_set_motor(uint32_t drive, uint8_t state);
+int x86floppy_recalibrate();
 int x86floppy_select_drive(uint32_t drive);
 int x86floppy_perform_command(uint8_t command, ...);
 int x86floppy_perform_dma(uint8_t is_write, uint8_t spt, uint8_t cylinder, uint8_t head, uint8_t sec);

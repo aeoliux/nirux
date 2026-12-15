@@ -34,6 +34,8 @@ struct nirux_block_device {
     uint8_t removable;
 
     uint16_t sector_size;
+    uint8_t sector_shift;
+    uint16_t sector_mask;
     uint64_t total_lba;
 
     void *driver;

@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <device.h>
+#include <stdio.h>
 #include <string.h>
 
 static inline struct nirux_device_node *get_node(uint16_t addr) {

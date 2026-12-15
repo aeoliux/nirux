@@ -13,7 +13,7 @@ int fs_fat_read_fat(
     if (block->current_fat_buffered_sector && block->current_fat_buffered_sector == fat_sector)
         return 0;
 
-    uint64_t seek = fat_sector * block->sector_size;
+    uint64_t seek = fat_sector << block->sector_shift;
     ssize_t result = dread(
         block->device,
         &seek,
@@ -41,8 +41,8 @@ int64_t fs_fat_cluster(
             ? ((uint64_t) current_cluster / 2 + current_cluster)
             : ((uint64_t) current_cluster * 2));
             
-    fat_sector = fat_offset / block->sector_size + block->reserved_sectors;
-    ent_offset = fat_offset % block->sector_size;
+    fat_sector = ((uint64_t) fat_offset >> block->sector_shift) + block->reserved_sectors;
+    ent_offset = (uint64_t) fat_offset & block->sector_mask;
 
     int result = fs_fat_read_fat(block, fat_sector);
     if (result < 0) return result;
@@ -83,11 +83,11 @@ int64_t fs_fat_read_cluster(
     }
 
     uint64_t cluster_sector =
-        (uint64_t) blk->reserved_sectors + (blk->sectors_per_fat * blk->fats_count) + (blk->root_dir_entries * 32 / blk->sector_size) + ((cluster - 2) * blk->sectors_per_cluster);
-    uint64_t cluster_offset = cluster_sector * blk->sector_size;
+        (uint64_t) blk->reserved_sectors + (blk->sectors_per_fat * blk->fats_count) + ((blk->root_dir_entries * 32) >> blk->sector_shift) + ((cluster - 2) * blk->sectors_per_cluster);
+    uint64_t cluster_offset = cluster_sector << blk->sector_shift;
 
     if (!blk->current_data_buffered_sector || blk->current_data_buffered_sector != cluster_sector) {
-        ssize_t result = dread(blk->device, &cluster_offset, &blk->buffer[1024], blk->sector_size * blk->sectors_per_cluster);
+        ssize_t result = dread(blk->device, &cluster_offset, &blk->buffer[1024], blk->sectors_per_cluster << blk->sector_shift);
         if (result < 0)
             return result;
 
@@ -114,7 +114,7 @@ int64_t fs_fat_seek_clusters(
     int64_t clus = cluster;
     uint64_t seeked = 0;
     uint32_t last_cluster_sign = last_cluster_sign_adjust(blk);
-    while (seek_to_byte / (blk->sector_size * blk->sectors_per_cluster) > seeked) {
+    while (seek_to_byte / (blk->sectors_per_cluster << blk->sector_shift) > seeked) {
         clus = fs_fat_cluster(blk, clus);
 
         if (clus < 0)
@@ -166,7 +166,7 @@ ssize_t fs_fat_read(
     if (seeked_clus <= 0) return seeked_clus;
     cluster = seeked_clus;
 
-    seek %= (blk->sector_size * blk->sectors_per_cluster);
+    seek %= (blk->sectors_per_cluster << blk->sector_shift);
 
     size_t done = 0;
     int64_t next = 0;
@@ -182,11 +182,11 @@ ssize_t fs_fat_read(
         }
 
         if (n / (blk->sector_size * blk->sectors_per_cluster)) {
-            memcpy(buf + done, &blk->buffer[1024 + seek], (blk->sector_size * blk->sectors_per_cluster) - seek);
+            memcpy(buf + done, &blk->buffer[1024 + seek], (blk->sectors_per_cluster << blk->sector_shift) - seek);
             done += blk->sector_size - seek;
             n -= blk->sector_size - seek;
         } else {
-            size_t off = n % (blk->sector_size * blk->sectors_per_cluster);
+            size_t off = n % (blk->sectors_per_cluster << blk->sector_shift);
             memcpy(buf + done, &blk->buffer[1024 + seek], off);
             done += off;
             n = 0;

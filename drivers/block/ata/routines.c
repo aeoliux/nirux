@@ -166,17 +166,17 @@ int ata_identify(struct ata_controller *bus, uint8_t drive, struct ata_identifie
 
 ssize_t ata_read_sectors(struct ata_controller *bus, uint8_t drive, void *buf, uint64_t lba, size_t nsec, uint8_t is_lba) {
     if ((bus->drives >> (1 + (drive * 2))) & 0x1)
-        return ata_dma_read(bus, drive, buf, lba, nsec);
+        return ata_dma_read(bus, drive, buf, lba, nsec) >> 9;
     else
-        return is_lba ? ata_pio_lba_command(bus, drive, (uint16_t *) buf, nsec * 256, ATA_READ, lba, nsec) * 2 : -ENOSUP;
+        return is_lba ? ata_pio_lba_command(bus, drive, (uint16_t *) buf, nsec * 256, ATA_READ, lba, nsec) >> 8 : -ENOSUP;
 }
 
 ssize_t ata_write_sectors(struct ata_controller *bus, uint8_t drive, const void *buf, uint64_t lba, size_t nsec, uint8_t is_lba) {
     ssize_t status;
     if ((bus->drives >> (1 + (drive * 2))) & 0x1)
-        status = ata_dma_write(bus, drive, (uint8_t *) buf, lba, nsec);
+        status = ata_dma_write(bus, drive, (uint8_t *) buf, lba, nsec) >> 9;
     else
-        status = is_lba ? ata_pio_lba_command(bus, drive, (uint16_t *) buf, -(nsec * 256), ATA_WRITE, lba, nsec) * 2 : -ENOSUP;
+        status = is_lba ? ata_pio_lba_command(bus, drive, (uint16_t *) buf, -(nsec * 256), ATA_WRITE, lba, nsec) >> 8 : -ENOSUP;
 
     ata_pio_lba_command(bus, drive, NULL, 0, ATA_CACHE_FLUSH, lba, nsec);
 

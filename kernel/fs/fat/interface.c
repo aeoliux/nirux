@@ -73,10 +73,15 @@ int fs_fat_initialise(uint16_t device) {
         printf("// fs_fat32 rdc=%u, spt32=%u, spc=%u\n", ext32->rootdir_cluster, ext32->sectors_per_fat32, block->sectors_per_cluster);
     }
 
-    size_t buffer_length = ((2 + block->sectors_per_cluster) * block->sector_size);
-    block->buffer = kalloc((buffer_length / meminfo.pagesize) + ((buffer_length % meminfo.pagesize) > 0));
+    block->sector_shift = __builtin_ctz(block->sector_size);
+    block->sector_mask = ~(0xffff << block->sector_shift);
+
+    size_t buffer_length = ((2 + block->sectors_per_cluster) << block->sector_shift);
+    size_t pages = (buffer_length + meminfo.pagesize - 1) / meminfo.pagesize;
+    printf("// fs_fat kalloc(%u / %u = %u)\n", buffer_length, meminfo.pagesize, pages);
+    block->buffer = kalloc(pages);
     if (!block->buffer) {
-        printf("// fs_fat not enough memory for fat buffer (length: %u)\n", buffer_length);
+        printf("// fs_fat not enough memory for fat buffer (length: %u, pages: %u)\n", buffer_length, pages);
         return fs_fat_kfree_if_empty(-ENOMEM);
     }
 

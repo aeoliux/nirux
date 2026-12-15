@@ -37,7 +37,7 @@ static int list_dir_recursively(const char *path, size_t margin) {
 
     while ((result = fs_read_dir(path, &seek, &entry)) > 0) {
         for (size_t i = 0; i < margin; i++)
-            putchar('-');
+           putchar('-');
         printf("/%s - %u KB, ref=%x, pref=%x\n", entry.filename, (uint32_t) entry.size / 1024, (uint32_t) entry.ref, (uint32_t) entry.parent_ref);
 
         if (entry.type & FS_DIR && (strlen(entry.filename) + strlen(buf)) < MAXFNAMSIZ - 1) {
@@ -52,7 +52,7 @@ static int list_dir_recursively(const char *path, size_t margin) {
         }
     }
 
-    if (!margin || result < 0) printf("Done with result = %d\n", result);
+    if (result < 0 || !margin) printf("Done with result = %d\n", result);
     return result;
 }
 
@@ -105,10 +105,6 @@ void kmain() {
 
     input_ps2pc.initialise();
 
-    printf("// Nirux %s %s\n", UNAME_M, UNAME_R);
-    printf("// %d KB total memory\n", (meminfo.total - meminfo.reserved) / 1024);
-    printf("// %d KB used\n", (meminfo.used - meminfo.reserved) / 1024);
-
     uint16_t seek = 0;
     struct nirux_device_info dev = {{0}, {0}, 0, 0};
     printf("// Boot-time populated devices:\n");
@@ -117,6 +113,9 @@ void kmain() {
         printf("//     %s: /dev/%s (%u:%u)\n", dev.driver, dev.name, (uint32_t) dev.major, (uint32_t) dev.minor);
     }
 
+    printf("// Nirux %s %s\n", UNAME_M, UNAME_R);
+    printf("// %u KB total memory\n", (meminfo.total - meminfo.reserved) / 1024);
+    printf("// %u KB used\n", (meminfo.used - meminfo.reserved) / 1024);
     printf("// Kernel initialised, %u.%u ms elapsed\n", (uint32_t) timer_elapsed, (uint32_t) timer_elapsed_f);
 
     int result = 0;
@@ -133,8 +132,6 @@ void kmain() {
         printf("// Attempting to mount /dev/ata1p0 (FAT) as /\n");
         if ((result = fs_mount_root(0x980, &fs_fat)))
             panic("couldn't mount /dev/ata1p0, fs_mount = %d", ret, result);
-
-        list_dir_recursively("/", 0);
         
         int fd;
         printf("// /init\n");
@@ -145,5 +142,6 @@ void kmain() {
             panic("/init execution failed, exec_ssb = %d", ret, result);
     } else panic("no /", ret);
 
+    // idisable();
     while (1) suspend();
 }

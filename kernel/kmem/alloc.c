@@ -72,7 +72,9 @@ void kfree(void *pageptr) {
         //panic("attempted to kfree() a address not refering to mempage ('%u')", &eip, pageptr);
     }
 
-    mark_as_unused((uword_t) pageptr);
+    if (is_addr_allocated((uword_t) pageptr)) {
+        meminfo.used -= meminfo.pagesize;
 
-    meminfo.used -= meminfo.pagesize;
+        mark_as_unused((uword_t) pageptr);
+    }
 }

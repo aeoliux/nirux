@@ -88,6 +88,7 @@ struct task *task_create(uword_t flags, uword_t entry, uword_t ustacksiz) {
             close_at_task(t, stdin);
             close_at_task(t, stdout);
             close_at_task(t, stderr);
+            close_at_task(t, vtt);
 
             if (ustack) kfreen((void *) ustack, ustacksiz);
             if (kstack) kfreen((void *) kstack, STACKSIZ);

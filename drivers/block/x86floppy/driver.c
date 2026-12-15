@@ -1,3 +1,4 @@
+#include <unistd.h>
 #include <errno.h>
 #include <irq.h>
 #include <block.h>
@@ -72,6 +73,7 @@ ssize_t x86floppy_probe(uint32_t *out, size_t limit) {
 }
 
 int x86floppy_in_use = 0;
+uint8_t x86floppy_calibrated = 0;
 
 ssize_t x86floppy_perform(uint32_t drive, uint8_t command, uint32_t lba, void *restrict buf, size_t n) {
     size_t done = 0;
@@ -87,16 +89,29 @@ ssize_t x86floppy_perform(uint32_t drive, uint8_t command, uint32_t lba, void *r
 
     x86floppy_set_motor(drive, 1);
 
+    if (!((x86floppy_calibrated >> drive) & 0x1)) {
+        done = x86floppy_recalibrate();
+        msleep(50);
+        if (done) {
+            done = x86floppy_recalibrate();
+            msleep(50);
+            if (done) return done;
+        }
+
+        done = 0;
+        x86floppy_calibrated |= (1 << drive);
+    }
+
     while (done < n) {
         if (command)
-            memcpy(x86floppy_dma, buf + (512 * done), 512);
+            memcpy(x86floppy_dma, buf + (done << 9), 512);
 
         struct chs_addr chs = block_floppy_lba_2_chs(drive, lba + done);
         int result = x86floppy_perform_dma(command, chs.spt, chs.cyl, chs.head, chs.sec);
         if (result) break;
 
         if (!command && !result)
-            memcpy(buf + (512 * done), x86floppy_dma, 512);
+            memcpy(buf + (done << 9), x86floppy_dma, 512);
 
         done++;
     }

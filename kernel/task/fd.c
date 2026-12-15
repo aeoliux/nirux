@@ -141,6 +141,7 @@ ssize_t read(int fd, void *restrict buf, size_t n) {
     uint64_t *seek = &current_task->fds[fd * 2 + 1];
 
     ssize_t result = f->mnt->driver->read(f->mnt->device, &f->ref, buf, *seek, n);
+
     if (result > 0) *seek += result;
 
     return result;

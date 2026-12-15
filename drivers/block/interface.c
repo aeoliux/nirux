@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <ioport.h>
 
 #define PARTBEGIN 128
 
@@ -21,7 +22,8 @@ void part_probe() {
             continue;
 
         struct nirux_block_driver *drv = (struct nirux_block_driver *) block_devices[i].driver;
-        if (drv->read(&block_devices[i], 0, &mbr, 1) < 512 || mbr.magic != 0xaa55)
+        ssize_t n = 0;
+        if ((n = drv->read(&block_devices[i], 0, &mbr, 1)) < 1 || mbr.magic != 0xaa55)
             continue;
 
         for (size_t j = 0; j < 4; j++) {
@@ -36,6 +38,8 @@ void part_probe() {
                 .type = BLOCK_PARTITION | BLOCK_DRIVE | (j << 8),
                 .removable = block_devices[i].removable,
                 .sector_size = block_devices[i].sector_size,
+                .sector_shift = block_devices[i].sector_shift,
+                .sector_mask = block_devices[i].sector_mask,
                 .total_lba = p->total_sectors,
                 .driver = block_devices[i].driver,
                 .reserved = (void *) p->start_lba,
@@ -66,6 +70,11 @@ int block_modctl(uword_t op, void *arg) {
             addr = ((struct nirux_block_device *) arg)->addr;
 
             if (block_devices_counter + 1 < BLOCK_MAX_DEV && !is_device_node_set(9, addr % 256) && !is_device_node_set(8, addr % 256)) {
+                struct nirux_block_device *dev = (struct nirux_block_device *) arg;
+                if (!dev->driver || dev->sector_size & 0x1) return -EINVAL;
+                dev->sector_shift = __builtin_ctz(dev->sector_size);
+                dev->sector_mask = ~(0xffff << dev->sector_shift);
+
                 memcpy(&block_devices[addr % 256], arg, sizeof(struct nirux_block_device));
 
                 int result = populate_device_node(9, addr % 256);

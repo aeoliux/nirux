@@ -80,12 +80,21 @@ uword_t syscall(struct handler_args *args) {
         
         // SPECIAL CALLS
 
+        case SYS_DMOUNT:
+            only_root(t);
+            check_mem_perm(t, args->arg2);
+            check_mem_perm(t, args->arg3);
+            fsdrv = fs_get_driver((void *) args->arg3);
+
+            return fs_mount((uint16_t) args->arg1, (char *) args->arg2, fsdrv);
+
         case SYS_DMNTRT:
             only_root(t);
             check_mem_perm(t, args->arg2);
             fsdrv = fs_get_driver((void *) args->arg2);
 
             return fs_mount_root((uint16_t) args->arg1, fsdrv);
+
         case SYS_DREAD:
         case SYS_DWRITE:
         case SYS_DIOCTL:

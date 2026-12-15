@@ -24,37 +24,40 @@ static inline size_t set_fnam(char *dst, const void *s, size_t n) {
     return i;
 }
 
-static inline ssize_t read_sector_for_entry(struct fs_fat_superblock *blk, uint32_t dir_start, size_t entry, uint8_t is_root) {
+static inline int64_t read_sector_for_entry(struct fs_fat_superblock *blk, uint32_t dir_start, size_t entry, uint8_t is_root, uint32_t *cluster_of_entry) {
     uint64_t sector, offset;
+    int64_t cluster = 0;
     if (is_root) {
         if (entry >= blk->root_dir_entries)
             return -EIO;
 
-        sector = dir_start + ((32 * entry) / blk->sector_size);
-        offset = (32 * entry) % blk->sector_size;
+        sector = dir_start + ((32 * entry) >> blk->sector_shift);
+        offset = (32 * entry) & blk->sector_mask;
     } else {
         uint64_t absolute_offset = 32 * entry;
-        int64_t cluster = fs_fat_seek_clusters(blk, dir_start, absolute_offset);
+        cluster = fs_fat_seek_clusters(blk, dir_start, absolute_offset);
         if (cluster < 0)
             return cluster;
 
         if (cluster == 0)
             return -ENOENT;
         
-        uint64_t offset_in_clus = absolute_offset % (blk->sector_size * blk->sectors_per_cluster);
+        uint64_t offset_in_clus = absolute_offset % (blk->sectors_per_cluster << blk->sector_shift);
         
-        offset = offset_in_clus % blk->sector_size;
-        sector = (uint64_t) blk->reserved_sectors + (blk->sectors_per_fat * blk->fats_count) + (blk->root_dir_entries * 32 / blk->sector_size) + ((cluster - 2) * blk->sectors_per_cluster) + offset_in_clus / blk->sector_size;
+        offset = offset_in_clus & blk->sector_mask;
+        sector = (uint64_t) blk->reserved_sectors + (blk->sectors_per_fat * blk->fats_count) + ((blk->root_dir_entries * 32) >> blk->sector_shift) + ((cluster - 2) * blk->sectors_per_cluster) + (offset_in_clus >> blk->sector_shift);
     }
     
     if (!blk->current_data_buffered_sector || blk->current_data_buffered_sector != sector) {
-        uint64_t entry_absolute_offset = sector * blk->sector_size;
+        uint64_t entry_absolute_offset = sector << blk->sector_shift;
         int result = dread(blk->device, &entry_absolute_offset, &blk->buffer[1024], blk->sector_size);
         if (result < blk->sector_size)
             return (result < 0) ? result : -EIO;
 
         blk->current_data_buffered_sector = sector;
     }
+
+    if (cluster_of_entry) *cluster_of_entry = (uint32_t) cluster & 0xfffffff;
 
     return offset / 32;
 }
@@ -85,8 +88,10 @@ ssize_t fs_fat_fetch_entry(
         dir_start = parent->ref;
     }
 
-    struct fs_fat_direntry *dir = (struct fs_fat_direntry *) &blk->buffer[1024];
-    ssize_t offset = read_sector_for_entry(blk, dir_start, *seek, !parent && (blk->fat_type & FS_FAT16));
+    struct fs_fat_direntry *dir;
+next:
+    dir = (struct fs_fat_direntry *) &blk->buffer[1024];
+    int64_t offset = read_sector_for_entry(blk, dir_start, *seek, !parent && (blk->fat_type & FS_FAT16), NULL);
     if (offset < 0)
         return offset;
 
@@ -96,7 +101,8 @@ ssize_t fs_fat_fetch_entry(
         ((dir->attr & 0xf) != 0xf) && (dir->attr & 0x8)
     ) {
         (*seek)++;
-        return fs_fat_fetch_entry(device, parent, entry, seek);
+        goto next;
+        //return fs_fat_fetch_entry(device, parent, entry, seek);
     }
 
     int long_fname = 0;
@@ -120,7 +126,7 @@ ssize_t fs_fat_fetch_entry(
         long_fname++;
 
         if (((*seek * 32) % blk->sector_size) == 0 && *seek != 0) {
-            if ((offset = read_sector_for_entry(blk, dir_start, *seek, !parent && blk->fat_type & FS_FAT16)) < 0)
+            if ((offset = read_sector_for_entry(blk, dir_start, *seek, !parent && blk->fat_type & FS_FAT16, NULL)) < 0)
                 return offset;
 
             dir = &dir[offset];
@@ -132,9 +138,10 @@ ssize_t fs_fat_fetch_entry(
 
     uint64_t cluster = (blk->fat_type & FS_FAT16) ? dir->cluster_low : (((uint64_t) dir->cluster_high << 16) | (uint64_t) dir->cluster_low);
 
-    if ((uint8_t) dir->name[0] == 0xe5 || (dir->attr && !(dir->attr & 0x30)) || dir->name[0] == '.') {
+    if ((uint8_t) dir->name[0] == 0xe5 || dir->name[0] == '.') {
         (*seek)++;
-        return fs_fat_fetch_entry(device, parent, entry, seek);
+        goto next;
+        // return fs_fat_fetch_entry(device, parent, entry, seek);
     }
 
     entry->uid = 0;
