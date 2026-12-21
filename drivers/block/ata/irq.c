@@ -8,6 +8,7 @@ void ata_common_irq(uint8_t bus) {
     struct ata_controller *c = &ata_controllers[bus];
 
     uint8_t st = inb(c->io + ISAATA_REG_STATUS);
+    c->irq_status = 0x100;
 
     if (c->curindma) {
         uint8_t bm_stat = inb(c->dma + 0x2);
@@ -20,14 +21,12 @@ void ata_common_irq(uint8_t bus) {
     }
 
     if (st & 0x21) {
-        c->irq_status = inb(c->io + ISAATA_REG_ERR);
+        c->irq_status |= (uint16_t) inb(c->io + ISAATA_REG_ERR);
         c->irq_buf = NULL;
         return;
     }
 
-    c->irq_status = 0x100;
-
-    if (!(st & 0x8))
+    if (!(st & 0x8) || !c->irq_expect)
         return;
 
     size_t n = 0;

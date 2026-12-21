@@ -14,6 +14,17 @@ enum fs_fat_type {
     FS_UXFAT            = 0x8
 };
 
+struct fs_fat32_fsinfo {
+    uint32_t asign;
+    uint8_t reserved[480];
+    uint32_t bsign;
+
+    uint32_t free_clusters;
+    uint32_t next_clusters;
+    uint8_t  reserved2[12];
+    uint32_t trail_sign;
+} __attribute__((__packed__));
+
 struct fs_fat_superblock {
     uint64_t    current_data_buffered_sector;
     uint8_t     fat_type;
@@ -33,15 +44,19 @@ struct fs_fat_superblock {
     uint16_t    sectors_per_fat16;
     uint16_t    sectors_per_track;
     uint16_t    heads_count;
-    
+
     uint32_t    hidden_sectors_count;
     uint32_t    sectors_count;
 
-    uint8_t     extended_superblock[457];
-    uint8_t     *buffer;
+    uint8_t     extended_superblock[457 - sizeof(void *) * 3];
+    uint8_t     *fat_buffer;
+    uint8_t     *dat_buffer;
+    struct fs_fat32_fsinfo *fsinfo;
+
     uint64_t    current_fat_buffered_sector;
     uint32_t    sectors_per_fat;
-    
+    uint32_t    cluster_count;
+
     uint8_t     sector_shift;
     uint16_t    sector_mask;
 } __attribute__((__packed__));
@@ -87,7 +102,7 @@ struct fs_fat_direntry {
     uint16_t created_date;
     uint16_t last_accessed;
     uint16_t cluster_high;
-    uint16_t modified_time;
+    uint16_t modified_time; // DEV ADDR FOR DEVICE NODES
     uint16_t modified_date;
     uint16_t cluster_low;
     uint32_t size;
@@ -110,9 +125,10 @@ extern size_t fs_fat_initialised;
 
 ssize_t fs_get_index_for_device(uint16_t device);
 
-int64_t fs_fat_cluster(
+int32_t fs_fat_cluster(
     struct fs_fat_superblock *block,
-    size_t current_cluster
+    size_t current_cluster,
+    uint32_t *update
 );
 
 int fs_fat_read_fat(
@@ -127,18 +143,19 @@ ssize_t fs_fat_fetch_entry(
     size_t *seek
 );
 
-int64_t fs_fat_cluster(
-    struct fs_fat_superblock *block,
-    size_t current_cluster
-);
-
-int64_t fs_fat_seek_clusters(
+int32_t fs_fat_seek_clusters(
     struct fs_fat_superblock *blk,
     size_t cluster,
     uint64_t seek_to_byte
 );
 
-int64_t fs_fat_read_cluster(
+ssize_t fs_fat_write_cluster(
+    struct fs_fat_superblock *blk,
+    uint32_t cluster,
+    const void *buf
+);
+
+int32_t fs_fat_read_cluster(
     struct fs_fat_superblock *blk,
     size_t cluster
 );
@@ -150,3 +167,29 @@ ssize_t fs_fat_read(
     uint64_t seek,
     size_t n
 );
+
+int32_t fs_fat_expand_cluster(
+    struct fs_fat_superblock *blk,
+    uint32_t cluster
+);
+
+ssize_t fs_fat_find_free_entry(
+    struct fs_fat_superblock *blk,
+    const struct fs_direntry *parent,
+    size_t namelen,
+    uint32_t *cluster_res
+);
+
+int fs_fat_creat(
+    uint16_t device,
+    const struct fs_direntry *dir,
+    const char *name,
+    uint16_t type,
+    const void *arg
+);
+
+int fs_fat_write_fsinfo(struct fs_fat_superblock *blk);
+int fs_fat_load_fsinfo(struct fs_fat_superblock *blk);
+int32_t fs_fat_read_sector_for_entry(struct fs_fat_superblock *blk, uint32_t dir_start, size_t entry, uint8_t is_root, uint32_t *cluster_of_entry);
+uint32_t fs_fat_get_dir_start(struct fs_fat_superblock *blk, const struct fs_direntry *parent);
+int fs_fat_calculate_entry_location(struct fs_fat_superblock *blk, uint32_t dir_start, size_t entry, uint8_t is_root, uint32_t *dst_cluster, uint64_t *dst_sector, uint32_t *dst_offset);

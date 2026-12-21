@@ -30,7 +30,7 @@ Experimental UNIX-like monolithic kernel aimed to support legacy devices (atm).
 - Execution of userspace binaries with proper memory access (supported custom SSB format). SSB binary can be uploaded as multiboot module to be executed instead of mounting filesystem.
 - Filesystem layer - currently read-only with proper mountpointing and path tracing.
 - Supported filesystems:
-  - Read-only access to FAT12, FAT16 and FAT32 volumes.
+  - Read-only (+ creating directory entries) access to FAT12, FAT16 and FAT32 volumes.
   - `devfs` - provides restricted access to device nodes over filesystem layer.
   - **Planned** implementing custom filesystem inspired by FAT which includes support for UNIX permissions and entry types.
 

@@ -28,7 +28,7 @@ struct ata_controller {
     uint8_t *dma_buf;
     uint16_t *irq_buf;
     size_t irq_expect;
-    uint16_t irq_status;
+    volatile uint16_t irq_status;
 } __attribute__((__packed__));
 
 extern struct pci_driver block_ata_pci;

@@ -149,6 +149,9 @@ ssize_t fs_read_path(const char *path, uint64_t seek, void *restrict buf, size_t
     if (result)
         return result;
 
+    if (!mnt->driver->read)
+        return -ENOSUP;
+
     if (entry.type & FS_DIR)
         return -EISDIR;
     

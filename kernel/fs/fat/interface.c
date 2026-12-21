@@ -32,7 +32,7 @@ ssize_t fs_get_index_for_device(uint16_t device) {
 
 int fs_fat_initialise(uint16_t device) {
     if (!fs_fat_superblocks) {
-        if ((fs_fat_superblocks = kalloc(4)) == NULL) {
+        if ((fs_fat_superblocks = kalloc(1)) == NULL) {
             printf("// fs_fat not enough memory for superblocks buffer\n");
             return fs_fat_kfree_if_empty(-ENOMEM);
         }
@@ -70,28 +70,33 @@ int fs_fat_initialise(uint16_t device) {
         block->sectors_per_fat = ext32->sectors_per_fat32;
         block->root_dir_entries = 0;
         block->fat_type = FS_FAT32;
-        printf("// fs_fat32 rdc=%u, spt32=%u, spc=%u\n", ext32->rootdir_cluster, ext32->sectors_per_fat32, block->sectors_per_cluster);
+        printf("// fs_fat32 rdc=%u, spf32=%u, spc=%u\n", ext32->rootdir_cluster, ext32->sectors_per_fat32, block->sectors_per_cluster);
     }
 
     block->sector_shift = __builtin_ctz(block->sector_size);
     block->sector_mask = ~(0xffff << block->sector_shift);
 
-    size_t buffer_length = ((2 + block->sectors_per_cluster) << block->sector_shift);
+    size_t buffer_length = ((1 + (block->fat_type & FS_12BIT) + block->sectors_per_cluster + (block->fat_type & FS_FAT32)) << block->sector_shift);
     size_t pages = (buffer_length + meminfo.pagesize - 1) / meminfo.pagesize;
     printf("// fs_fat kalloc(%u / %u = %u)\n", buffer_length, meminfo.pagesize, pages);
-    block->buffer = kalloc(pages);
-    if (!block->buffer) {
+    block->fat_buffer = kalloc(pages);
+    if (!block->fat_buffer) {
         printf("// fs_fat not enough memory for fat buffer (length: %u, pages: %u)\n", buffer_length, pages);
         return fs_fat_kfree_if_empty(-ENOMEM);
     }
+    block->dat_buffer = block->fat_buffer + ((1 + (block->fat_type & FS_12BIT)) << block->sector_shift);
+    block->fsinfo = (struct fs_fat32_fsinfo *) block->dat_buffer + ((block->fat_type & FS_FAT32) << block->sector_shift);
 
     block->device = device;
 
     block->current_fat_buffered_sector = 0;
     block->current_data_buffered_sector = 0;
     block->sectors_count = block->sectors_count_16 ? block->sectors_count_16 : block->sectors_count;
+    block->cluster_count = block->sectors_count / block->sectors_per_cluster - 2;
 
-    printf("// fs_fat initialised device %x with FAT%u filesystem\n", device, (block->fat_type & FS_FAT12) ? 12 : ((block->fat_type & FS_FAT16) ? 16 : 32));
+    fs_fat_load_fsinfo(block);
+
+    printf("// fs_fat initialised dev=%x, fat=%u, clusters=%u\n", device, (block->fat_type & FS_FAT12) ? 12 : ((block->fat_type & FS_FAT16) ? 16 : 32), block->cluster_count);
 
     return fs_fat_initialised++;
 }

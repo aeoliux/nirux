@@ -114,7 +114,7 @@ int ata_probe() {
             if (err < 0)
                 continue;
 
-            printf("// ata io=%x ct=%x - %s", c->io, c->ct, dev.dma_modes ? ((dev.dma_modes & 0x80) ? "UDMA" : "DMA") : "PIO-only");
+            printf("// ata io=%x, ct=%x, d=%x - %s", c->io, c->ct, d, dev.dma_modes ? ((dev.dma_modes & 0x80) ? "UDMA" : "MWDMA") : "PIO-only");
             switch (dev.type) {
                 case BLOCK_DRIVE:
                     printf(", %uB * %uLBA%u, name = %s\n", (uint32_t) dev.sector_size, (uint32_t) dev.total_lba, (uint32_t) dev.addressing * 4, dev.name);

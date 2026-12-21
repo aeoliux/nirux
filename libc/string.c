@@ -40,7 +40,14 @@ uint32_t strlen(const char * data) {
 }
 
 char *strcpy(char *restrict dst, const char *src) {
-    return memcpy(dst, src, strlen(src));
+    return memcpy(dst, src, strlen(src) + 1);
+}
+
+char *strncpy(char *restrict dst, const char *src, size_t limit) {
+    size_t len = strlen(src);
+    memcpy(dst, src, len > limit ? limit : len + 1);
+    dst[limit - 1] = 0;
+    return dst;
 }
 
 char *strncat(char *restrict dst, const char *src, size_t n) {
@@ -74,4 +81,19 @@ int strnmis(const char *s1, const char *s2, size_t n) {
 
 int strcmp(const char *s1, const char *s2) {
     return strncmp(s1, s2, strlen(s1) + 1);
+}
+
+char *strtkc(char *str, char ch) {
+    if (!str[0])
+        return NULL;
+
+    size_t len = strlen(str);
+    for (size_t i = 0; i < len; i++) {
+        if (str[i] == ch) {
+            str[i] = 0;
+            return str + i + 1;
+        }
+    }
+
+    return str + strlen(str);
 }

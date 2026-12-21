@@ -10,6 +10,8 @@
 #include <timer.h>
 #include <panic.h>
 
+volatile uint8_t context_switch_block = 0;
+
 static inline struct task *find_next_alive() {
     uword_t *ip = __builtin_return_address(0);
 
@@ -33,7 +35,7 @@ static inline struct task *find_next_alive() {
 
                 if (ptr->is_kthread)
                     kfreen(ptr, sizeof(struct task) / meminfo.pagesize);
-                
+
                 continue;
         }
     }
@@ -62,7 +64,8 @@ void task_exit(struct task *t, uint16_t state, uint64_t substate) {
     if (state == TASK_FAULT)
         printf("// FAULT: %x\n", (uword_t) substate);
 
-    idisable();
+    uint8_t prev = context_switch_block;
+    context_switch_block = 1;
 
     t->state = state;
     t->substate = substate;
@@ -99,7 +102,7 @@ void task_exit(struct task *t, uint16_t state, uint64_t substate) {
                 close_at_task(t, i);
     }
 
-    ienable();
+    context_switch_block = 0;
     if (current_task == t) for (;;) suspend();
 }
 
@@ -123,6 +126,8 @@ void task_release_mem(struct task *t) {
 }
 
 void task_schedule(struct handler_args *args) {
+	context_switch_block = 1;
+
     current_task->sp = (uword_t) args->stack;
 
     struct task *prev = current_task;
@@ -139,4 +144,6 @@ void task_schedule(struct handler_args *args) {
         arch_pagedir_set(current_task->pagedir);
 
     args->stack = current_task->sp;
+
+    context_switch_block = 0;
 }

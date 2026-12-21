@@ -85,6 +85,7 @@ struct task {
     pid_t childs[MAX_CHILDS];
 } __attribute__((__aligned__(8192)));
 
+extern volatile uint8_t context_switch_block;
 extern struct task ktask;
 extern struct task *current_task;
 extern struct task *last_task;

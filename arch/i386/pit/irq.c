@@ -15,12 +15,13 @@ uword_t timer_irq(struct handler_args *args) {
         timer_elapsed_f = 0;
         timer_elapsed++;
     }
-    
+
     i8259_eoi(0);
 
-    struct regs *r = (struct regs *) args->stack;
-
-    task_schedule(args);
+    if (!context_switch_block) {
+    	struct regs *r = (struct regs *) args->stack;
+     	task_schedule(args);
+    }
 
     return 0;
 }

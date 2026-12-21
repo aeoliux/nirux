@@ -37,7 +37,7 @@ uint32_t inl(uint16_t port) {
 }
 
 void suspend() {
-    __asm__ volatile ("hlt");
+    __asm__ volatile ("hlt" ::: "memory");
 }
 
 void iowait() {

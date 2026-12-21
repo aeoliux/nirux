@@ -8,6 +8,7 @@
 #include <regs.h>
 #include <ssb.h>
 #include <string.h>
+#include <cmdline.h>
 
 extern void kmain();
 
@@ -22,7 +23,7 @@ void _i386_init(uint32_t _, multiboot_info_t *minfo) {
 
     if (initialise_mem_by_multiboot(minfo)) return;
 
-    if (minfo->flags & (1 << 3) && minfo->mods_count) {
+    if (minfo->flags & MULTIBOOT_INFO_MODS && minfo->mods_count) {
         struct multiboot_mod_list *mods = (struct multiboot_mod_list *) minfo->mods_addr;
 
         ssb_payload_size = mods[0].mod_end - mods[0].mod_start;
@@ -33,6 +34,11 @@ void _i386_init(uint32_t _, multiboot_info_t *minfo) {
         } else {
             ssb_payload_size = 0;
         }
+    }
+
+    if (minfo->flags & MULTIBOOT_INFO_CMDLINE) {
+        memcpy(kcmdline, (void *) minfo->cmdline, sizeof(kcmdline));
+        kcmdline[255] = 0;
     }
 
     __asm__ volatile ("sti");

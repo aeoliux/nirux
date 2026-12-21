@@ -76,6 +76,7 @@ ISR_NOERR 0x2F
 
 .global common_isr_handler
 common_isr_handler:
+	sti
     # save general registers
     pusha
 

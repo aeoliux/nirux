@@ -1,4 +1,4 @@
-#include "stdint.h"
+#include <timer.h>
 #include <ata.h>
 #include <ioport.h>
 #include <stdio.h>
@@ -18,36 +18,59 @@ static inline int ata_is_spun_down(struct ata_controller *bus) {
 }
 
 static inline int ata_is_busy(struct ata_controller *bus) {
-    return inb(bus->ct + ISAATA_REG_CT_ALTER) & 0x80;
+    return inb(bus->ct + ISAATA_REG_CT_ALTER) & 0x88;
+}
+
+static inline int ata_irq_deadline(struct ata_controller *bus, uint32_t ms) {
+	uint32_t timeout = timer_elapsed + ms;
+	while (timer_elapsed < timeout) {
+		if (bus->irq_status & 0x100) {
+			int st = (int) bus->irq_status & ~0x100;
+			bus->irq_status = 0;
+			return st;
+		}
+
+		suspend();
+	}
+
+	printf("// ata io=%x, ct=%x, d=%x - ata operation timeout of %u ms\n", bus->io, bus->ct, bus->curdrv, ms);
+	return -EIO;
 }
 
 static inline int ata_await(struct ata_controller *bus, uint8_t command, size_t timeout) {
-    while (bus->irq_expect && !(bus->irq_status & ~0x100) && timeout > 0) {
-        timeout--;
-        suspend();
+    while (bus->irq_expect) {
+        int st = ata_irq_deadline(bus, timeout);
+        if (st) {
+        	if (command != ATA_IDENTIFY && command != ATAPI_IDENTIFY)
+         		printf("// ata io=%x, ct=%x, d=%x - error at cmd=%x, st=%x:%dd, remaining_bytes=%u\n", bus->io, bus->ct, bus->curdrv, (uint32_t) command, st, st, bus->irq_expect);
+
+           	return -EIO;
+        }
     }
 
-    if (!timeout) {
-        if (command != ATA_IDENTIFY && command != ATAPI_IDENTIFY) printf("// ata io=%x, ct=%x, d=%x - command %x timeout\n", bus->io, bus->ct, bus->curdrv, (uint32_t) command);
-        return -EIO;
-    }
-
-    uint16_t status = bus->irq_status & ~0x100;
-    bus->irq_status = 0;
-
-    if (status && command != ATA_IDENTIFY && command != ATAPI_IDENTIFY) printf("// ata io=%x, ct=%x, d=%x - command %x ata error %x\n", bus->io, bus->ct, bus->curdrv, (uint32_t) command, (uint32_t) status);
-
-    return status ? -EIO : 0;
+    return 0;
 }
 
-static inline ssize_t ata_pio_write(struct ata_controller *bus, uint16_t *dst, size_t n) {
+static inline void ata_delay_400ns(struct ata_controller *bus) {
+    for (size_t i = 0; i < 4; i++)
+        inb(bus->ct + ISAATA_REG_CT_ALTER);
+}
+
+ssize_t ata_pio_write(struct ata_controller *bus, uint16_t *dst, size_t n) {
+    while (!ata_is_pio_ready(bus)) suspend();
+
     ssize_t done = 0;
-    while (done < n) {
-        outw(bus->io + ISAATA_REG_DATA, dst[done++]);
-        iowait();
-        iowait();
-        iowait();
-        iowait();
+    size_t sectors_total = n / 256;
+    for (size_t sectors_done = 0; sectors_done < sectors_total; sectors_done++) {
+        for (size_t words = 0; words < 256; words++)
+            outw(bus->io + ISAATA_REG_DATA, dst[done++]);
+
+        int st = ata_irq_deadline(bus, 5000);
+
+        if (st) {
+            printf("// ata io=%x, ct=%x, d=%x - pio write error at word '%d', status=%x:%dd\n", bus->io, bus->ct, bus->curdrv, done, st, st);
+            return -EIO;
+        }
     }
 
     return done;
@@ -69,28 +92,32 @@ void ata_lbacontrol(struct ata_controller *bus, uint8_t drive, uint64_t lba, siz
 }
 
 static ssize_t ata_pio_command_perform(struct ata_controller *bus, uint8_t drive, uint16_t *dst, ssize_t expect, uint8_t command) {
-    while (ata_is_pio_ready(bus) && !bus->curindma) inw(bus->io + ISAATA_REG_DATA);
-
     bus->irq_expect = expect > 0 ? expect : 0;
     bus->irq_buf = expect > 0 ? dst : NULL;
 
     outb(bus->io + ISAATA_REG_CMD, command);
 
-    ssize_t status = (expect > 0) ? ata_await(bus, command, (command == ATA_IDENTIFY || command == ATAPI_IDENTIFY) ? 10 : 500) : 0;
+    ssize_t status = (expect > 1) ? ata_await(bus, command, (command == ATA_IDENTIFY || command == ATAPI_IDENTIFY) ? 10 : 5000) : 0;
     if (expect < 0)
         status = ata_pio_write(bus, dst, -expect);
+    else if (expect == 1) {
+        status = ata_irq_deadline(bus, 5000);
+        if (status)
+            printf("// ata io=%x, ct=%x, d=%x - error cmd=%x\n", bus->io, bus->ct, bus->curdrv, command);
+    }
 
-    return status ? status : (ssize_t) (expect - bus->irq_expect);
+    return (status || expect == 1) ? status : (ssize_t) (expect - bus->irq_expect);
 }
 
 ssize_t ata_pio_lba_command(struct ata_controller *bus, uint8_t drive, uint16_t *dst, ssize_t expect, uint8_t command, uint64_t lba, size_t nsec) {
     while (ata_is_busy(bus)) suspend();
 
-    ata_lbacontrol(bus, drive, lba, nsec, command != ATA_IDENTIFY && command != ATAPI_IDENTIFY);
+    ata_lbacontrol(bus, drive, lba, nsec, nsec && command != ATA_IDENTIFY && command != ATAPI_IDENTIFY);
+    while (ata_is_busy(bus)) suspend();
 
     ssize_t ret = ata_pio_command_perform(bus, drive, dst, expect, command);
     if (ret < 0 && command != ATA_IDENTIFY && command != ATAPI_IDENTIFY)
-        printf("// ata io=%x, ct=%x, d=%x - error at lba=%u, nsec=%u, ptr=%x, ex=%d\n", bus->io, bus->ct, bus->curdrv, lba, nsec, dst, expect);
+        printf("// ata io=%x, ct=%x, d=%x - error at lba=%u, nsec=%u, ptr=%x, ex=%d\n", bus->io, bus->ct, bus->curdrv, (uint32_t) lba, nsec, dst, expect);
 
     return ret;
 }
@@ -149,13 +176,13 @@ int ata_identify(struct ata_controller *bus, uint8_t drive, struct ata_identifie
             if (!(buf[93] & 0x2000)) {
                 result->dma_modes &= ~0x78;
             } else {
-                printf("// ata io=%x ct=%x d=%x - udma_full=%x, udma_masked=%x\n", bus->io, bus->ct, drive, buf[88] & 0x7f, result->dma_modes & ~0x80);
+                printf("// ata io=%x, ct=%x, d=%x - udma_full=%x, udma_masked=%x\n", bus->io, bus->ct, drive, buf[88] & 0x7f, result->dma_modes & ~0x80);
             }
         }
 
         if (!(result->dma_modes & 0x7f)) {
             result->dma_modes = (buf[63] & (buf[63] >> 8)) & 0x7;
-            printf("// ata io=%x ct=%x d=%x - dma_full=%x, dma_masked=%x\n", bus->io, bus->ct, drive, buf[63] & 0x7, result->dma_modes);
+            printf("// ata io=%x, ct=%x, d=%x - dma_full=%x, dma_masked=%x\n", bus->io, bus->ct, drive, buf[63] & 0x7, result->dma_modes);
         }
     } else {
         result->dma_modes = 0;
@@ -178,7 +205,7 @@ ssize_t ata_write_sectors(struct ata_controller *bus, uint8_t drive, const void 
     else
         status = is_lba ? ata_pio_lba_command(bus, drive, (uint16_t *) buf, -(nsec * 256), ATA_WRITE, lba, nsec) >> 8 : -ENOSUP;
 
-    ata_pio_lba_command(bus, drive, NULL, 0, ATA_CACHE_FLUSH, lba, nsec);
+    ata_pio_lba_command(bus, drive, NULL, 1, ATA_CACHE_FLUSH, 0, 0);
 
     return status;
 }
